@@ -40,7 +40,6 @@ Devin CLI `3000.18.13` で確認したペアの ID は[日本語の README](READ
 | --- | --- |
 | `probe_devin_fusion.py` | 同一の ACP セッションで Sidekick と Lead の推論強度を検証 |
 | `probe_devin_usage.py` | Devin CLI の `/usage` から日次と週次の利用枠を取得 |
-| `probe_devin_quota.py` | 初期案の CodexBar 連携を検証。自動認証の問題があり、配布版は Devin CLI を使用 |
 
 ## 配布とリリース
 

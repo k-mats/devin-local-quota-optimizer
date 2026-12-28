@@ -47,7 +47,6 @@ The Git repository includes the original experiments under `probes/`. The applic
 | --- | --- |
 | `probe_devin_fusion.py` | Exercise Sidekick changes and Lead reasoning effort in one ACP session. |
 | `probe_devin_usage.py` | Read daily and weekly quota from the CLI's `/usage` output. |
-| `probe_devin_quota.py` | Test the early CodexBar approach. Automatic authentication was unreliable, so the application uses Devin CLI directly. |
 
 ## Packaging and releases
 
