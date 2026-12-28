@@ -27,6 +27,7 @@ print(APP)
 if (ROOT / "README.md").is_file():
     with ZipFile(OUT / "devin-auto-fusion-source.zip", "w") as z:
         write(z, "devin-auto-fusion/LICENSE", LICENSE)
-        for pat in ("README.md", "build.py", "app/*.py", "tests/*.py"):
+        for pat in ("README.md", "DEVELOPMENT.md", "docs/ja/README.md", "docs/ja/DEVELOPMENT.md",
+                    "build.py", "app/*.py", "tests/*.py"):
             for src in sorted(ROOT.glob(pat)):
                 write(z, "devin-auto-fusion/" + str(src.relative_to(ROOT)), src)

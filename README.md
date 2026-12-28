@@ -1,83 +1,107 @@
 # Devin Auto Fusion
 
-Devin Desktop のエージェント一覧から選んで使う、個人向けのローカル ACP プロキシです。Devin CLI にログイン済みの Mac と Python 3.9 以降で動作します。CodexBar や外部 Python パッケージは不要です。Cognition の公式製品ではありません。
+English · [日本語](docs/ja/README.md) · [Development](DEVELOPMENT.md) · [Issues](https://gitlab.com/kmats/devin-auto-fusion/-/issues)
 
-## インストール
+Devin Auto Fusion switches the Fusion Sidekick in **Devin Desktop** as your Devin quota runs low. It keeps **GPT-6.3 Astra XHigh** as the Lead and switches back to Claude Sonnet automatically when your quota recovers. You stay in the same conversation.
 
-配布版の `devin-auto-fusion.pyz` があるディレクトリで実行します。ソース版を使う場合は、下の「ソースからの起動」を先に参照してください。アプリ本体は [Devin Desktop](https://devin.ai/desktop) から入手します。
+This is an independent, local [Agent Client Protocol (ACP)](https://agentclientprotocol.com/protocol/session-config-options) proxy for macOS. It uses the Devin CLI and the Python standard library. You don't need CodexBar or any Python packages from PyPI.
+
+## How it chooses a Sidekick
+
+Before each prompt, the proxy reads the daily and weekly percentages **remaining** in Devin's `/usage` output.
+
+| Devin quota | Sidekick for the next prompt |
+| --- | --- |
+| Both daily and weekly quotas are above 5% | Claude Sonnet 5.6 Medium |
+| Either quota is at or below 5% | SWE-2.1 Medium |
+| Either value is missing, ambiguous, or unavailable | SWE-2.1 Medium |
+
+For example, if you have 80% left for the day and 5% left for the week, the next prompt uses SWE-2.1. A daily reset alone won't switch you back to Sonnet while the weekly balance is still at 5%.
+
+The proxy checks once per prompt. It never switches during a running turn. The first model shown in Desktop may change when you send your first prompt. The same rule applies after a manual model selection.
+
+## Install on macOS
+
+You'll need Python 3.9 or later, [Devin Desktop](https://devin.ai/desktop), and a signed-in Devin CLI that offers both Fusion pairs over ACP. The model IDs below were observed with Devin CLI `3000.18.13`.
+
+### 1. Build the executable
+
+```sh
+git clone https://gitlab.com/kmats/devin-auto-fusion.git
+cd devin-auto-fusion
+python3 -B build.py
+cd dist
+```
+
+If you already have `devin-auto-fusion.pyz`, skip the build and run the remaining commands from the directory containing that file.
+
+### 2. Check compatibility and review the installation
 
 ```sh
 python3 devin-auto-fusion.pyz check
 python3 devin-auto-fusion.pyz preview
+```
+
+- `check` reads your quota and creates a temporary ACP session. It selects the current pair, switches to the other pair, then restores the first one. It sends **zero model prompts** and leaves your conversations alone. Look for `PASS` before continuing.
+- `preview` prints the registry path and launch command without changing any settings.
+
+If the CLI isn't detected, pass its absolute path, for example `--devin /opt/homebrew/bin/devin`. For Devin Desktop Next, add `--next` to `preview`, `install`, and `uninstall`.
+
+### 3. Register the agent
+
+```sh
 python3 devin-auto-fusion.pyz install
 ```
 
-1. `check` は日次・週次の残量を読み、空のローカルセッションで現在のペア、反対のペア、元のペアを順に検証します。モデルへのプロンプトは送信しません。失敗した場合も現在の作業や会話には接続しません。
-2. `preview` で登録先と起動コマンドを確認できます。設定ファイルは変更しません。
-3. `install` はユーザーの `~/Library/Application Support/Devin Auto Fusion/` に実行ファイルをコピーし、`~/.windsurf/acp/registry.json` にこのエージェントだけを追加します。ほかのエージェントと拡張は維持します。既存のレジストリを変更する際は同じディレクトリに日時を示す数値付きのバックアップを作ります。競合するID、形式不明の設定、シンボリックリンク、内容が異なる既存の実行ファイルがあれば中止します。バックアップに既存設定が含まれるので共有しないでください。
-4. Devin Desktop で Cmd + Shift + P から `Reload ACP Connections` を実行します。`Devin User Settings` の `Agents` で `Devin Auto Fusion` を有効にし、新規会話の右下で選択してください。以前からの Devin Local の会話や既定のプロバイダーは置き換えません。
+1. In Devin Desktop, press **Cmd + Shift + P** and run **Reload ACP Connections**.
+2. Open **Devin User Settings → Agents** and enable **Devin Auto Fusion**.
+3. Start a new conversation and select **Devin Auto Fusion** in the lower-right corner.
 
-Devin Desktop Next では `preview`、`install`、`uninstall` にそれぞれ `--next` を追加します。登録先は `~/.windsurf-next/acp/registry.json` です。CLI の場所を明示する場合は `--devin /opt/homebrew/bin/devin` のように絶対パスを指定してください。
+Your default provider and existing Devin Local conversations stay in place. Agents are unavailable in Restricted Mode.
 
-## 選択ルール
+A successful `check` verifies quota parsing and model configuration. To test an actual response, send a small request in a disposable workspace and check the selected pair and your usage. This can consume quota.
 
-各 `session/prompt` の直前に別のローカル CLI を擬似端末で起動し、`/usage` だけを入力します。毎回の起動で数秒の待ち時間が発生します。残量チェックの上限は20秒です。Devin CLI 自体がセッション履歴やログを残す可能性があります。プロキシは生の端末画面、会話本文、認証情報を保存しません。
+## Billing and privacy
 
-| 入力 | 選択する Sidekick |
-| --- | --- |
-| 日次と週次がともに残り5%超 | Claude Sonnet 5.6 Medium |
-| どちらかが残り5%以下 | SWE-2.1 Medium |
-| 残量が不明、取得失敗、タイムアウト | SWE-2.1 Medium |
+**The 5% threshold does not cap spending.** A single turn can run past a quota limit. The proxy does not monitor ChatGPT usage, choose a billing account, or prevent overages.
 
-両方の残量が戻ると次のプロンプトから Sonnet に戻ります。残量不明を0%として記録することはありません。判定は入力ごとなので、長いターンの途中では切り替わりません。チェック時の出力は `python3 devin-auto-fusion.pyz usage` で診断できます。インストールした実体の確認には以下を使います。
+To use ChatGPT for the Lead, connect ChatGPT in Devin, enable **Use your ChatGPT plan**, and check `/billing` in the regular Devin CLI. If ChatGPT is unavailable, Devin may use its own quota or paid credits. See [ChatGPT billing in Devin](https://docs.devin.ai/admin/billing/chatgpt).
+
+Each quota check starts a separate local Devin CLI in a pseudoterminal and enters only `/usage`. This usually adds a few seconds. The proxy waits up to 20 seconds for the quota check. It does not save raw terminal output, prompts, or credentials. Devin CLI may keep its own sessions and logs.
+
+## Troubleshooting
+
+**SWE-2.1 stays selected.** Check the quota using the installed copy.
 
 ```sh
 python3 "$HOME/Library/Application Support/Devin Auto Fusion/devin-auto-fusion.pyz" usage
 ```
 
-Lead は常に GPT-6.3 Astra XHigh で、通常速度を使います。Devin CLI 3000.18.13 の ACP が提示するペアのIDは `fusion-gpt-6-3-astra-high-sidekick-claude-sonnet-5-6-medium` と `fusion-gpt-6-3-astra-high-sidekick-swe-2-1-medium` でした。ペア設定後に `thought_level` が XHigh でなければ再設定し、設定応答を照合します。適合するモデルや検証済みの設定応答がない場合、プロンプト送信を中止します。初回送信の前は Desktop に初期モデルが表示される場合があります。手動のモデル選択も次の送信時にこのルールが適用されます。
+For Desktop Next, use `Devin Auto Fusion Next` in the path. From a build directory, run `python3 devin-auto-fusion.pyz usage`. If the JSON status isn't `PASS`, check your login and run `/usage` in the regular CLI. A changed output format or an unanswered startup prompt can prevent a reading. The proxy never accepts startup prompts automatically or records an unknown balance as zero.
 
-応答ストリーム、承認要求と回答、ツール通知、キャンセルは中継します。送信前のキャンセルでは実行を止め、送信したプロンプトは自動再送しません。同じ会話での処理中の二重送信はエラーにし、別の会話は独立して処理します。
+**A prompt was blocked.** The proxy checks the selected pair, standard speed when available, and the Lead's `thought_level` before forwarding a prompt. If the CLI can't confirm the configuration, the prompt stays unsent. Run `check` again and compare the [CLI changelog](https://docs.devin.ai/cli/changelog/stable) with the [tested model IDs](DEVELOPMENT.md#fusion-model-ids).
 
-## 課金と制限
+**The agent is missing.** Check the registry path with `preview`, confirm that you selected the correct Desktop channel, and reload ACP connections. See [Devin Desktop ACP settings](https://docs.devin.ai/desktop/acp).
 
-- GPT 分に ChatGPT を使うには、Devin で ChatGPT を連携し、`Use your ChatGPT plan` を有効にしてください。通常の Devin CLI の `/billing` で確認できます。プロキシはこの設定を変更しません。
-- ChatGPT 側の残量や請求先は監視しません。ChatGPT を利用できない場合に Devin の利用枠や有料クレジットへ切り替わる場合があります。長い処理で利用枠を超えることもあるため、5% は課金上限を保証しません。
-- `/usage` の出力形式は CLI 更新で変わることがあります。`usage` の結果が `PASS` でなければ、通常の CLI でログイン状態と `/usage` を確認してください。起動時の確認には自動で同意しません。
-- `check` の合格は残量とモデル設定の確認です。実際の推論、請求先、Desktop の表示は確認していません。最初はテスト用の作業フォルダで小さな依頼を1件送り、表示された構成、応答、Devin の利用状況を確認してください。実行すると利用枠を消費する場合があります。
-- 標準の Devin Local はそのまま併用できます。ワークスペースが Restricted Mode の場合はエージェントを利用できません。
+## Installed files and removal
 
-## 登録解除
+| Channel | ACP registry | Directory containing `devin-auto-fusion.pyz` |
+| --- | --- | --- |
+| Desktop | `~/.windsurf/acp/registry.json` | `~/Library/Application Support/Devin Auto Fusion/` |
+| Desktop Next | `~/.windsurf-next/acp/registry.json` | `~/Library/Application Support/Devin Auto Fusion Next/` |
+
+The installer preserves other agents and extensions. It backs up an existing registry beside the original before changing it. Keep these backups private. It stops on conflicting registrations, unrecognized registry formats, symlinked destination files, or an installed executable with different contents.
+
+To remove the agent, run the following command with the same build you installed, then run **Reload ACP Connections** again.
 
 ```sh
 python3 devin-auto-fusion.pyz uninstall
 ```
 
-自分が登録した項目と同じ内容の実行ファイルだけを削除します。レジストリのバックアップやロックファイルは残します。解除後はもう一度 `Reload ACP Connections` を実行してください。別バージョンへの入れ替えは旧版で登録解除してから新版を登録します。
+The uninstaller removes its own registration and deletes the installed executable only if the contents match. Backups and lock files remain. To upgrade, uninstall the old build before installing the new one.
 
-## ソースからの起動
+## Development and license
 
-ソースのルートで以下を実行します。テストはローカルの偽の CLI と一時フォルダだけを使用し、外部への依頼や実際の Desktop 設定の書き換えは行いません。
+[GitLab](https://gitlab.com/kmats/devin-auto-fusion) hosts the source, issues, and merge requests. [GitHub](https://github.com/k-mats/devin-auto-fusion) is an automatically updated mirror. See the [development guide](DEVELOPMENT.md) for tests, packaging, and the ACP flow.
 
-```sh
-python3 -B -m unittest discover -s tests -v
-python3 -B build.py
-python3 dist/devin-auto-fusion.pyz check
-python3 dist/devin-auto-fusion.pyz install
-```
-
-- `app/bridge.py` が ACP の中継、設定応答の確認、キャンセル、実機チェックを担当します。
-- `app/policy.py` がペア候補、残量しきい値、速度、推論強度を扱います。
-- `app/quota.py` が別の擬似端末で残量を読み取ります。
-- `app/desktop.py` がレジストリと実行ファイルを管理します。
-- `tests/test_desktop.py` はレジストリに記録されたコマンドから実行ファイルを起動し、同じ会話で残量100%、5%、100%を模擬します。
-
-## ライセンス
-
-Devin Auto Fusion のコードとドキュメントには [MIT ライセンス](LICENSE) を適用します。コピーや実質的な部分を再配布する際は、著作権表示とライセンス文を含めてください。実行ファイルにも `LICENSE` を同梱しています。
-
-Devin Desktop、Devin CLI および各社のサービスには、それぞれの利用条件が適用されます。
-
-## 参照先
-
-[Devin Desktop の ACP 設定](https://docs.devin.ai/desktop/acp) · [CLI 変更履歴](https://docs.devin.ai/cli/changelog/stable) · [ChatGPT 連携と請求](https://docs.devin.ai/admin/billing/chatgpt) · [ACP 設定変更の仕様](https://agentclientprotocol.com/protocol/session-config-options)
+The code and documentation are available under the [MIT License](LICENSE). Keep the copyright and license notices with copies or substantial portions of the project. The executable includes `LICENSE`. This project is independent of Cognition. Devin Desktop, Devin CLI, and connected services are subject to their respective terms.

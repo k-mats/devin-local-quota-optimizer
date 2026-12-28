@@ -1,10 +1,12 @@
-# 開発とバージョン管理
+# Developing Devin Auto Fusion
 
-`main` でソース、テスト、ビルド手順、検証用スクリプトを管理します。`v1.0.0` は最初に配布した実行ファイルとソース ZIP を再生成できる時点です。Git 導入前の実装は最初のコミットにまとめました。
+English · [日本語](docs/ja/DEVELOPMENT.md) · [README](README.md)
 
-## 作業手順
+Development happens on [GitLab](https://gitlab.com/kmats/devin-auto-fusion). Please [open issues](https://gitlab.com/kmats/devin-auto-fusion/-/issues) and [submit merge requests](https://gitlab.com/kmats/devin-auto-fusion/-/merge_requests) there. GitLab pushes branches and tags to the [GitHub mirror](https://github.com/k-mats/devin-auto-fusion).
 
-このリポジトリのルートで実行します。テストはダミーの CLI と一時的な設定ディレクトリを使います。
+## Run the offline checks
+
+From the repository root on macOS with Python 3.9 or later, run the following commands.
 
 ```sh
 python3 -B -m unittest discover -s tests -v
@@ -13,26 +15,61 @@ git diff --check
 git status --short
 ```
 
-リリース時は `app/desktop.py` の `VERSION` とタグの番号を合わせます。ビルドした `dist/`、資格情報、個別の設定とログはコミット対象から外します。配布用のコードは `app/` で修正します。
+The tests use a fake Devin CLI and temporary configuration directories. They require no account, send no model requests, and leave your Desktop registry untouched. A successful run ends in `OK`. The build writes an executable and a source ZIP under `dist/`.
 
-## 検証用スクリプト
+To test a signed-in CLI separately, run `python3 dist/devin-auto-fusion.pyz check`. This creates a temporary ACP session and verifies a round trip between both pairs without sending a prompt. See [installation and troubleshooting](README.md) for the Desktop steps.
 
-`probes/` は開発中に使った単体検証の記録です。配布物に含めず、実行時も読み込みません。実際のアカウントで実行するときは、開発用の検証スクリプトよりも同梱の `check` を優先してください。
+## How a prompt moves through the proxy
 
-| ファイル | 目的 |
+1. `app/bridge.py` receives an ACP `session/prompt` and starts a quota check. Each session has its own state. A second prompt in a busy session is rejected while other sessions can continue.
+2. `app/quota.py` runs `/usage` in a separate pseudoterminal and parses the daily and weekly windows. The bridge allows 20 seconds for this check.
+3. `app/policy.py` selects a Sidekick, checks the model options advertised by the session, and verifies the configuration returned by ACP. Missing quota data selects SWE-2.1. An unverified configuration blocks the prompt.
+4. The bridge forwards the prompt once. It relays streamed output, tool notifications, permission requests, replies, and cancellations. A cancellation during preparation stops the pending prompt. The bridge never retries a forwarded prompt automatically.
+
+`app/desktop.py` handles installation and removal. `tests/test_desktop.py` launches the command written to a temporary registry and simulates 100% → 5% → 100% remaining in one conversation. This exercises the Sonnet → SWE → Sonnet transition.
+
+## Fusion model IDs
+
+Devin CLI `3000.18.13` advertised these two IDs over ACP.
+
+| Sidekick | ACP model ID |
 | --- | --- |
-| `probe_devin_fusion.py` | 同一の ACP セッションで Sidekick と Lead の推論強度を検証 |
-| `probe_devin_usage.py` | Devin CLI の `/usage` から日次と週次の利用枠を取得 |
-| `probe_devin_quota.py` | 初期案の CodexBar 連携を検証。自動認証の問題があり、配布版は Devin CLI を使用 |
+| Claude Sonnet 5.6 Medium | `fusion-gpt-6-3-astra-high-sidekick-claude-sonnet-5-6-medium` |
+| SWE-2.1 Medium | `fusion-gpt-6-3-astra-high-sidekick-swe-2-1-medium` |
 
-## 履歴の持ち運び
+The `high` segment identifies the advertised pair. After selecting a pair, the proxy sets the Lead's `thought_level` to `xhigh` if needed, then verifies the returned settings. It also restores standard speed when the session exposes a speed option. See [ACP session configuration options](https://agentclientprotocol.com/protocol/session-config-options).
 
-バックアップはコミット済みのブランチとタグをまとめた Git bundle です。未コミットの変更は入りません。最初の2行をリポジトリのルートで実行すると新しいバックアップを作成し検証できます。最後の1行は別のディレクトリに復元するときに使います。
+## Diagnostic scripts
+
+The Git repository includes the original experiments under `probes/`. The application never imports them, and the build excludes them from both archives. Prefer the packaged `check` command for routine diagnostics.
+
+| Script | Purpose |
+| --- | --- |
+| `probe_devin_fusion.py` | Exercise Sidekick changes and Lead reasoning effort in one ACP session. |
+| `probe_devin_usage.py` | Read daily and weekly quota from the CLI's `/usage` output. |
+| `probe_devin_quota.py` | Test the early CodexBar approach. Automatic authentication was unreliable, so the application uses Devin CLI directly. |
+
+## Packaging and releases
+
+- Edit the application in `app/`. Keep credentials, local settings, logs, and generated files out of Git.
+- Keep [the English README](README.md) and [its Japanese translation](docs/ja/README.md) in sync. Update both development guides when the workflow changes.
+- `dist/devin-auto-fusion.pyz` contains the Python application and the MIT license. `dist/devin-auto-fusion-source.zip` includes the source, tests, build script, license, and both language versions of the guides.
+- Match the version in `app/desktop.py` to the release tag, for example `1.0.1` and `v1.0.1`. Publish release tags on GitLab.
+- The first commit collects the work that predates Git tracking. The `v1.0.0` tag preserves the source for rebuilding the original executable and source ZIP.
+
+## Back up and restore the Git history
+
+A Git bundle contains committed history and the selected refs. Uncommitted changes are excluded. From the repository root, create and verify a backup.
 
 ```sh
 git bundle create ../devin-auto-fusion.bundle HEAD --branches --tags
 git bundle verify ../devin-auto-fusion.bundle
+```
+
+To restore the backup into a separate directory, run the following command.
+
+```sh
 git clone ../devin-auto-fusion.bundle ../devin-auto-fusion-restored
 ```
 
-`git clone` でこのバックアップを使うと、復元先の `origin` がローカルの bundle ファイルを指します。ネットワークへの公開や継続的な同期は行われません。
+The restored clone's `origin` points to the local bundle. Cloning the bundle does not publish anything or set up mirroring.
