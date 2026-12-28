@@ -4,7 +4,7 @@
 
 [GitLab](https://gitlab.com/kmats/devin-auto-fusion) で開発しています。[Issues](https://gitlab.com/kmats/devin-auto-fusion/-/issues) と [Merge Requests](https://gitlab.com/kmats/devin-auto-fusion/-/merge_requests) は GitLab で受け付け、ブランチとタグは [GitHub](https://github.com/k-mats/devin-auto-fusion) に自動同期します。
 
-`main` でソース、テスト、ビルド手順、検証用スクリプトを管理します。`v1.0.0` は最初に配布した実行ファイルとソース ZIP を再生成できる時点です。Git 導入前の実装は最初のコミットにまとめました。
+`main` でソース、テスト、ビルド手順を管理します。`v1.0.0` は最初に配布した実行ファイルとソース ZIP を再生成できる時点です。Git 導入前の実装は最初のコミットにまとめました。
 
 ## 作業手順
 
@@ -17,7 +17,18 @@ git diff --check
 git status --short
 ```
 
-テストが `OK` で終了することを確認してください。実際の CLI で検証する場合は `python3 dist/devin-auto-fusion.pyz check` を実行します。検証用の新規セッションで両方のペアを切り替えます。モデルへのプロンプトは送信しません。
+テストが `OK` で終了することを確認してください。
+
+## ログイン済みの Devin CLI での動作確認
+
+ビルド後、リポジトリのルートから実行します。どちらのコマンドもモデルにプロンプトを送りません。
+
+| コマンド | 確認できること |
+| --- | --- |
+| `python3 dist/devin-auto-fusion.pyz usage` | 日次・週次の残量と、その残量で選ばれる Sidekick を JSON で表示します。 |
+| `python3 dist/devin-auto-fusion.pyz check` | 残量を読み、1つの一時 ACP セッションで Sidekick を切り替えて元に戻し、各段階で Lead が XHigh であることを確認します。 |
+
+`check` が失敗した場合は `usage` を単独で実行すると、残量の読み取りと ACP の設定変更を切り分けられます。Desktop の設定やトラブル対応は [README](README.md) を参照してください。
 
 ## プロンプトの処理
 
@@ -31,15 +42,6 @@ git status --short
 ## Fusion のモデル ID
 
 Devin CLI `3000.18.13` で確認したペアの ID は[日本語の README](README.md#選択ルール) に記載しています。ID に含まれる `high` はペア選択時の値です。選択後に Lead の `thought_level` を必要に応じて `xhigh` に設定します。速度を選べる場合は通常速度に戻し、設定応答を検証します。
-
-## 検証用スクリプト
-
-`probes/` は開発中に使った単体検証の記録です。配布物に含めず、実行時も読み込みません。実際のアカウントで実行するときは、開発用の検証スクリプトよりも同梱の `check` を優先してください。
-
-| ファイル | 目的 |
-| --- | --- |
-| `probe_devin_fusion.py` | 同一の ACP セッションで Sidekick と Lead の推論強度を検証 |
-| `probe_devin_usage.py` | Devin CLI の `/usage` から日次と週次の利用枠を取得 |
 
 ## 配布とリリース
 

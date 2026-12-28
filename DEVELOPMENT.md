@@ -17,7 +17,16 @@ git status --short
 
 The tests use a fake Devin CLI and temporary configuration directories. They require no account, send no model requests, and leave your Desktop registry untouched. A successful run ends in `OK`. The build writes an executable and a source ZIP under `dist/`.
 
-To test a signed-in CLI separately, run `python3 dist/devin-auto-fusion.pyz check`. This creates a temporary ACP session and verifies a round trip between both pairs without sending a prompt. See [installation and troubleshooting](README.md) for the Desktop steps.
+## Check a signed-in Devin CLI
+
+Run either command from the repository root after building. Neither sends a model prompt.
+
+| Command | What it checks |
+| --- | --- |
+| `python3 dist/devin-auto-fusion.pyz usage` | Prints JSON with daily and weekly quota readings and the Sidekick the proxy would select. |
+| `python3 dist/devin-auto-fusion.pyz check` | Reads the quota, switches to the other Sidekick and back in one temporary ACP session, and verifies XHigh for the Lead at each step. |
+
+If `check` fails, run `usage` separately to isolate quota parsing from ACP configuration. See the [README](README.md) for Desktop setup and troubleshooting.
 
 ## How a prompt moves through the proxy
 
@@ -38,15 +47,6 @@ Devin CLI `3000.18.13` advertised these two IDs over ACP.
 | SWE-2.1 Medium | `fusion-gpt-6-3-astra-high-sidekick-swe-2-1-medium` |
 
 The `high` segment identifies the advertised pair. After selecting a pair, the proxy sets the Lead's `thought_level` to `xhigh` if needed, then verifies the returned settings. It also restores standard speed when the session exposes a speed option. See [ACP session configuration options](https://agentclientprotocol.com/protocol/session-config-options).
-
-## Diagnostic scripts
-
-The Git repository includes the original experiments under `probes/`. The application never imports them, and the build excludes them from both archives. Prefer the packaged `check` command for routine diagnostics.
-
-| Script | Purpose |
-| --- | --- |
-| `probe_devin_fusion.py` | Exercise Sidekick changes and Lead reasoning effort in one ACP session. |
-| `probe_devin_usage.py` | Read daily and weekly quota from the CLI's `/usage` output. |
 
 ## Packaging and releases
 
