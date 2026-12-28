@@ -190,7 +190,7 @@ class Packaging(unittest.TestCase):
             [sys.executable, "-I", str(self.source), "preview", "--devin", str(self.dev)],
             cwd=self.home, env=dict(os.environ, HOME=str(self.home)), timeout=10)
         agent = json.loads(raw)["agent"]
-        self.assertEqual(agent["version"], "1.3.0")
+        self.assertEqual(agent["version"], "1.3.1")
         self.assertEqual(agent, desktop.entry(self.dest, str(self.dev)))
         prefix, encoded = agent["icon"].split(",", 1)
         self.assertEqual(prefix, "data:image/svg+xml;base64")

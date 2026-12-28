@@ -41,11 +41,17 @@ git status --short
 
 ## セッションのモード
 
-v1.3.0 では Sonnet に `smart`、SWE に Code（`accept-edits` または候補にある `code`）を対応させます。切り替えるのは Smart と Code の間だけです。Ask、Plan、Bypass には切り替えず、これらのモードからも移動しません。手動で選択したかどうかは記録せず、毎回現在のモードを使います。Smart が選べなければ Code を維持します。Smart から Code への変更を確認できなければ送信を中止します。
+Sonnet に `smart`、SWE に Code（`accept-edits` または候補にある `code`）を対応させます。切り替えるのは Smart と Code の間だけです。Ask、Plan、Bypass には切り替えず、これらのモードからも移動しません。手動で選択したかどうかは記録せず、毎回現在のモードを使います。Smart が選べなければ Code を維持します。Smart から Code への変更を確認できなければ送信を中止します。
 
 変更が必要で、セッションが変更先を提示している場合にだけ `session/set_config_option` を送ります。応答でモード、Fusion ペア、速度、推論強度を検証します。モード単独の通知と旧形式の `session/set_mode` の成功応答も反映し、開始時の応答では `modes.currentModeId` と最終的な `configOptions` を揃えます。[ACP の設定変更の仕様](https://agentclientprotocol.com/protocol/session-config-options)も参照してください。
 
 `tests/test_modes.py` では閾値、対象外のモード、手動変更、候補の欠落、通知の競合、キャンセルを検証します。`tests/test_desktop.py` では Smart → Code → Smart の切り替えを CLI 側と Desktop に返す表示の両方で確認します。`check` は各段階のモードを表示します。`mode=not advertised` の場合、CLI がモード設定を提示していないため、確認対象は Fusion のみです。
+
+### モード表示の同期を検証する
+
+Devin CLI 3000.18.13 は `session/new` の応答前に、初期値の Code を `config_option_update` と `current_mode_update` で通知することがあります。Desktop は応答を反映した後に先行通知を適用することがあります。v1.3.1 では開始処理中のセッションに限り、これらの設定通知の転送を抑え、検証済みの応答で初期モードを伝えます。load や resume で同じ ID を再利用する場合も対象です。他のセッションのモード変更はそのまま反映します。
+
+実機では日次・週次ともに残量が 5% を超え、Smart が使える状態で Local の新規会話を開きます。Sonnet が表示されたらモード欄を確認し、短い返信だけを求めるメッセージを送信します。返信後も Smart であることを確認し、手動で Code を選んで再度送信します。表示が Smart に戻り、同じセッションの CLI 側のモードと一致することを確認します。この2回の送信では利用枠を消費することがあります。`check` はプロンプトを送らず、Desktop の表示は検証しません。
 
 ## エージェントのロゴ
 

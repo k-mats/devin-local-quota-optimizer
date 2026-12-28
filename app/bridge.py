@@ -281,19 +281,26 @@ class Bridge:
             if msg["method"] == "session/update":
                 p = msg.get("params") or {}
                 update = p.get("update") or {}
-                s = self.sessions.get(p.get("sessionId"))
-                if s and update.get("sessionUpdate") == "current_mode_update":
-                    s.options = with_mode(s.options, update.get("currentModeId"))
-                    if s.opening:
-                        return  # The verified session response includes the final mode.
-                    if not s.preparing:
-                        self.notify_options(p["sessionId"], s)
-                if update.get("sessionUpdate") == "config_option_update":
-                    if s:
+                sid = p.get("sessionId")
+                s = self.sessions.get(sid)
+                kind = update.get("sessionUpdate")
+                if kind in ("current_mode_update", "config_option_update"):
+                    # The CLI emits defaults before replying to new/load/resume.
+                    # Desktop can replay these *after* the verified opening reply.
+                    # A reopened ID can still point to its previous session here.
+                    if s is None or any(method in OPEN and key == sid
+                                        for _, method, key, _ in self.forwarded.values()):
+                        return
+                    if kind == "current_mode_update":
+                        s.options = with_mode(s.options, update.get("currentModeId"))
+                    else:
                         s.options = update.get("configOptions") or []
-                        if not s.opening and not s.preparing:
-                            self.notify_options(p.get("sessionId"), s)
-                    return
+                    if s.opening:
+                        return
+                    if not s.preparing:
+                        self.notify_options(sid, s)
+                    if kind == "config_option_update":
+                        return  # Only forward the projected menu.
             self.send(msg)
             return
         i = msg.get("id")

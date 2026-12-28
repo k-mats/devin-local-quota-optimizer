@@ -97,6 +97,11 @@ def acp():
             if embedded:
                 update = dict(sessionUpdate="config_option_update", configOptions=opts)
                 send(method="session/update", params=dict(sessionId=sid, update=update))
+            if method == "session/new":
+                # Real CLI sends its default before the opening reply, even when
+                # the proxy will configure Smart before returning that reply.
+                update = dict(sessionUpdate="current_mode_update", currentModeId=state["mode"])
+                send(method="session/update", params=dict(sessionId=sid, update=update))
             result = dict(sessionId=sid, configOptions=opts)
             if method == "session/new":
                 result["modes"] = dict(currentModeId=state["mode"],

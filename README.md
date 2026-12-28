@@ -2,7 +2,7 @@
 
 English · [日本語](docs/ja/README.md) · [Development](DEVELOPMENT.md) · [Issues](https://gitlab.com/kmats/devin-local-quota-optimizer/-/issues)
 
-**Devin Local Quota Optimizer** works only in **Local** sessions in Devin Desktop. Version 1.3.0 switches both the Fusion Sidekick and **Smart / Code** mode based on your remaining Devin quota. The Lead stays fixed at **GPT-6.3 Astra XHigh** in the same conversation. Devin Cloud sessions are unaffected.
+**Devin Local Quota Optimizer** works only in **Local** sessions in Devin Desktop. It switches both the Fusion Sidekick and **Smart / Code** mode based on your remaining Devin quota. The Lead stays fixed at **GPT-6.3 Astra XHigh** in the same conversation. Devin Cloud sessions are unaffected.
 
 This is an independent, local [Agent Client Protocol (ACP)](https://agentclientprotocol.com/protocol/session-config-options) proxy for macOS. It uses the Devin CLI and the Python standard library. You don't need CodexBar or any Python packages from PyPI.
 
@@ -27,6 +27,8 @@ For example, if you have 80% left for the day and 5% left for the week, the next
 In **Settings → App Settings → Agents**, look for the Q with a gauge needle. On the Home screen, Devin Desktop 3.18.13 shows the Devin logo for both local agents. Check the full name **Devin Local Quota Optimizer** below the prompt.
 
 Open **Local**, choose a trusted project folder and select **Devin Local Quota Optimizer**. Allow a few seconds for the initial quota check. The model menu opens with one choice, **Astra XHigh + Sonnet 5.6** or **Astra XHigh + SWE-2.1**. Both use GPT-6.3 Astra XHigh at standard speed with a Medium Sidekick. To choose models manually, start a conversation with **Devin Local**.
+
+Version 1.3.1 fixes a startup issue where Desktop could show Code while the CLI was running in Smart. After upgrading, run **Reload ACP Connections** and wait for the initial quota check. If you manually select Code or Smart, the next prompt triggers another check and updates the menu.
 
 The label reflects the last verified configuration. The proxy checks again just before sending, so a quota change while the conversation was idle can change the label at that point. There is no background polling or mid-turn switch. If Desktop asks for a preview before a session exists, it may show **Quota Optimizer (pending)**. The proxy blocks a prompt if it cannot verify the configuration.
 

@@ -12,7 +12,7 @@ import zipfile
 
 ID = "local-devin-quota-optimizer"
 NAME = "Devin Local Quota Optimizer"
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 
 
 def paths(home, next_channel):

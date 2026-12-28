@@ -2,7 +2,7 @@
 
 [English](../../README.md) · 日本語 · [開発ガイド](DEVELOPMENT.md) · [Issues](https://gitlab.com/kmats/devin-local-quota-optimizer/-/issues)
 
-**Devin Local Quota Optimizer** は Devin Desktop の **Local 専用**です。v1.3.0 では、Devin の残量に応じて同じ会話の中で Fusion の Sidekick と **Smart / Code** の両方を自動で切り替えます。Lead は **GPT-6.3 Astra XHigh** に固定します。Devin Cloud のセッションには影響しません。
+**Devin Local Quota Optimizer** は Devin Desktop の **Local 専用**です。Devin の残量に応じて同じ会話の中で Fusion の Sidekick と **Smart / Code** の両方を自動で切り替えます。Lead は **GPT-6.3 Astra XHigh** に固定します。Devin Cloud のセッションには影響しません。
 
 Devin CLI にログイン済みの Mac と Python 3.9 以降で動作するローカル ACP プロキシです。CodexBar や外部 Python パッケージは不要です。Cognition の公式製品ではありません。
 
@@ -59,6 +59,8 @@ python3 "$HOME/Library/Application Support/Devin Local Quota Optimizer/devin-loc
 **Settings → App Settings → Agents** では、「Q」に残量計の針を組み合わせたロゴが目印です。Devin Desktop 3.18.13 のホームでは両方のエージェントに Devin のロゴが表示されるため、入力欄の下に **Devin Local Quota Optimizer** と表示されているか確認してください。
 
 **Local** で信頼できるプロジェクトフォルダを開き、**Devin Local Quota Optimizer** を選びます。初回の残量確認が終わると、モデル欄に **Astra XHigh + Sonnet 5.6** または **Astra XHigh + SWE-2.1** が表示されます。メニューは開けますが、選択肢は現在の構成1件だけです。手動で選ぶ場合は **Devin Local** で新しい会話を始めてください。
+
+v1.3.1 では、CLI が Smart で動作しているのに Desktop の起動時に Code と表示される問題を修正しました。更新後は **Reload ACP Connections** を実行し、最初の残量確認が終わるまでお待ちください。手動で Code や Smart を選んだ場合は、次の送信時に残量を再確認して表示を更新します。
 
 Lead は GPT-6.3 Astra XHigh、速度は通常、Sidekick の推論強度は Medium です。表示は最後に確認した構成を示します。待機中は監視しないため、残量が変わると送信直前に表示が切り替わることがあります。セッション作成前の事前照会では **Quota Optimizer (pending)** と表示される場合があります。設定を確認できなければプロンプトを送信しません。
 

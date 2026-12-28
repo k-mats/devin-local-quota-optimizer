@@ -39,11 +39,17 @@ If `check` fails, run `usage` separately to isolate quota parsing from ACP confi
 
 ## Session modes
 
-Version 1.3.0 maps Sonnet to `smart` and SWE to Code (`accept-edits`, or `code` if advertised). Only Code and Smart participate. The proxy never switches into or out of Ask, Plan or Bypass. It uses the session's current mode on each check, without storing how it was selected. If Smart is unavailable it leaves Code alone. If a downgrade from Smart cannot be confirmed, the prompt stays unsent.
+The proxy maps Sonnet to `smart` and SWE to Code (`accept-edits`, or `code` if advertised). Only Code and Smart participate. The proxy never switches into or out of Ask, Plan or Bypass. It uses the session's current mode on each check, without storing how it was selected. If Smart is unavailable it leaves Code alone. If a downgrade from Smart cannot be confirmed, the prompt stays unsent.
 
 The proxy sends `session/set_config_option` only for a necessary, advertised change and verifies the resulting mode, Fusion pair, speed and effort. It also tracks mode-only notifications and legacy `session/set_mode` acknowledgements. Opening replies keep `modes.currentModeId` in sync with the final `configOptions`. See [ACP session configuration](https://agentclientprotocol.com/protocol/session-config-options).
 
 `tests/test_modes.py` covers boundaries, protected modes, manual changes, missing options, conflicting notifications and cancellation. `tests/test_desktop.py` checks Smart → Code → Smart on the receiving CLI and in Desktop's options. The packaged `check` prints the mode for each step. If you see `mode=not advertised`, the CLI exposed no mode selector and the check only exercised Fusion.
+
+### Verify mode synchronization
+
+Devin CLI 3000.18.13 can emit `config_option_update` and `current_mode_update` for its default Code mode **before** the `session/new` reply. Desktop can replay early events after applying that reply. Since 1.3.1 the proxy suppresses those early settings for the opening session, including a reused ID on load or resume. The verified reply supplies the initial mode. Live changes in other sessions still pass through.
+
+For a Desktop smoke test, use a new Local session with both balances over 5% and Smart available. Wait for Sonnet and check the mode menu. Send a reply-only prompt. Verify that Smart remains selected, manually select Code and send another reply-only prompt. Check that Smart returns and that the same session in the CLI reports Smart. These two messages can consume quota. The packaged `check` sends no prompts and cannot test the Desktop menu.
 
 ## Agent icon
 

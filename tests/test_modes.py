@@ -69,6 +69,37 @@ class ModeRelay(BridgeTestCase):
         update = dict(sessionUpdate="current_mode_update", currentModeId=value)
         self.proxy.backend(dict(method="session/update", params=dict(sessionId="s", update=update)))
 
+    async def test_desktop_never_replays_the_pre_open_mode(self):
+        # CLI 3000.18.13 emits both notifications before returning a session ID.
+        # Desktop queues those messages and applies them after the opening reply.
+        for method in ("new", "load", "resume"):
+            with self.subTest(method=method):
+                self.calls.clear()
+                self.output.clear()
+                self.readings.append(report(0, 0))
+                self.request(method, **({} if method == "new" else {"sessionId": "s"}))
+                self.changed(settings(A, "accept-edits"))
+                self.mode_update("accept-edits")
+                self.assertEqual(self.output, [])
+                self.reply(sessionId="s", configOptions=settings(A, "accept-edits"),
+                           modes=dict(currentModeId="accept-edits"))
+                self.assertEqual((await self.wait_call(2))["value"], "smart")
+                self.changed(settings(A, "smart"))
+                self.mode_update("smart")
+                self.reply(configOptions=settings(A, "smart"))
+                await asyncio.gather(*self.proxy.jobs)
+                self.assertEqual(len(self.output), 1)
+                result = self.output[0]["result"]
+                self.assertEqual(result["modes"]["currentModeId"], "smart")
+                self.assertEqual(policy.mode(result["configOptions"]), "smart")
+
+    async def test_opening_one_session_preserves_another_sessions_updates(self):
+        self.proxy.sessions["s"] = bridge.Session(settings(A, "smart"))
+        self.request("resume", sessionId="other")
+        self.mode_update("plan")
+        self.assertEqual(policy.mode(self.output[0]["params"]["update"]["configOptions"]), "plan")
+        self.assertEqual(self.output[1]["params"]["update"]["currentModeId"], "plan")
+
     async def test_conflicting_initial_modes_do_not_promote_plan(self):
         self.request("new")
         self.reply(sessionId="s", configOptions=settings(A, "accept-edits"), modes=dict(currentModeId="plan"))
