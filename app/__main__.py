@@ -1,4 +1,4 @@
-"""Local quota-aware ACP proxy for Devin Desktop, using only the Python standard library."""
+"""Devin Local Auto Sidekick switches the Fusion Sidekick based on remaining Devin quota."""
 import argparse
 import asyncio
 import json
@@ -64,7 +64,7 @@ def main():
         return 0 if remaining(report) else 2
     child = [sys.executable, "-I", "-B", str(source), "usage", "--devin", devin]
     if args.command == "check":
-        with tempfile.TemporaryDirectory(prefix="devin-auto-fusion-") as temp:
+        with tempfile.TemporaryDirectory(prefix="devin-local-auto-sidekick-") as temp:
             return asyncio.run(run(devin, child, temp))
     return asyncio.run(run(devin, child, None))
 

@@ -1,8 +1,8 @@
-# Devin Auto Fusion
+# Devin Local Auto Sidekick
 
-English · [日本語](docs/ja/README.md) · [Development](DEVELOPMENT.md) · [Issues](https://gitlab.com/kmats/devin-auto-fusion/-/issues)
+English · [日本語](docs/ja/README.md) · [Development](DEVELOPMENT.md) · [Issues](https://gitlab.com/kmats/devin-local-auto-sidekick/-/issues)
 
-Devin Auto Fusion switches the Fusion Sidekick in **Devin Desktop** as your Devin quota runs low. It keeps **GPT-6.3 Astra XHigh** as the Lead and switches back to Claude Sonnet automatically when your quota recovers. You stay in the same conversation.
+**Devin Local Auto Sidekick** works only in **Local** sessions in Devin Desktop. It automatically switches the Fusion Sidekick between **Claude Sonnet 5.6** and **SWE-2.1** based on your remaining Devin quota. The Lead stays fixed at **GPT-6.3 Astra XHigh** in the same conversation. Devin Cloud sessions are unaffected.
 
 This is an independent, local [Agent Client Protocol (ACP)](https://agentclientprotocol.com/protocol/session-config-options) proxy for macOS. It uses the Devin CLI and the Python standard library. You don't need CodexBar or any Python packages from PyPI.
 
@@ -20,9 +20,9 @@ For example, if you have 80% left for the day and 5% left for the week, the next
 
 ### What you see in Desktop
 
-Open **Local**, choose a trusted project folder and select **Devin Auto Fusion**. Allow a few seconds for the initial quota check. The model menu opens with one choice, **Astra XHigh + Sonnet 5.6** or **Astra XHigh + SWE-2.1**. Both use GPT-6.3 Astra XHigh at standard speed with a Medium Sidekick. To choose models manually, start a conversation with **Devin Local**.
+Open **Local**, choose a trusted project folder and select **Devin Local Auto Sidekick**. Allow a few seconds for the initial quota check. The model menu opens with one choice, **Astra XHigh + Sonnet 5.6** or **Astra XHigh + SWE-2.1**. Both use GPT-6.3 Astra XHigh at standard speed with a Medium Sidekick. To choose models manually, start a conversation with **Devin Local**.
 
-The label reflects the last verified configuration. The proxy checks again just before sending, so a quota change while the conversation was idle can change the label at that point. There is no background polling or mid-turn switch. If Desktop asks for a preview before a session exists, it may show **Auto Fusion (pending)**. The proxy blocks a prompt if it cannot verify the configuration.
+The label reflects the last verified configuration. The proxy checks again just before sending, so a quota change while the conversation was idle can change the label at that point. There is no background polling or mid-turn switch. If Desktop asks for a preview before a session exists, it may show **Auto Sidekick (pending)**. The proxy blocks a prompt if it cannot verify the configuration.
 
 ## Install on macOS
 
@@ -31,19 +31,21 @@ You'll need Python 3.9 or later, [Devin Desktop](https://devin.ai/desktop), and 
 ### 1. Build the executable
 
 ```sh
-git clone https://gitlab.com/kmats/devin-auto-fusion.git
-cd devin-auto-fusion
+git clone https://gitlab.com/kmats/devin-local-auto-sidekick.git
+cd devin-local-auto-sidekick
 python3 -B build.py
 cd dist
 ```
 
-If you already have `devin-auto-fusion.pyz`, skip the build and run the remaining commands from the directory containing that file.
+If you already have `devin-local-auto-sidekick.pyz`, skip the build and run the remaining commands from the directory containing that file.
+
+**Upgrading from Devin Auto Fusion**? Keep your old executable. The new agent uses a separate ID, `local-devin-auto-sidekick`. Follow the steps below and verify the new menu in a fresh Local conversation before running `python3 devin-auto-fusion.pyz uninstall` with the old build. Reload ACP connections again. Existing conversations can still reference the old agent ID, so finish any work in them before removing it.
 
 ### 2. Check compatibility and review the installation
 
 ```sh
-python3 devin-auto-fusion.pyz check
-python3 devin-auto-fusion.pyz preview
+python3 devin-local-auto-sidekick.pyz check
+python3 devin-local-auto-sidekick.pyz preview
 ```
 
 - `check` reads your quota and creates a temporary ACP session. It selects the current pair, switches to the other pair, then restores the first one. It sends **zero model prompts** and leaves your conversations alone. Look for `PASS` before continuing.
@@ -54,12 +56,12 @@ If the CLI isn't detected, pass its absolute path, for example `--devin /opt/hom
 ### 3. Register the agent
 
 ```sh
-python3 devin-auto-fusion.pyz install
+python3 devin-local-auto-sidekick.pyz install
 ```
 
 1. In Devin Desktop, press **Cmd + Shift + P** and run **Reload ACP Connections**.
-2. Open **Devin User Settings → Agents** and enable **Devin Auto Fusion**.
-3. Start a new Local conversation, choose your project folder and select **Devin Auto Fusion**. Check for the single model choice before sending anything.
+2. Open **Devin User Settings → Agents** and enable **Devin Local Auto Sidekick**.
+3. Start a new Local conversation, choose your project folder and select **Devin Local Auto Sidekick**. Check for the single model choice before sending anything.
 
 Your default provider and existing Devin Local conversations stay in place. Agents are unavailable in Restricted Mode.
 
@@ -78,12 +80,12 @@ Each quota check starts a separate local Devin CLI in a pseudoterminal and enter
 **SWE-2.1 stays selected.** Check the quota using the installed copy.
 
 ```sh
-python3 "$HOME/Library/Application Support/Devin Auto Fusion/devin-auto-fusion.pyz" usage
+python3 "$HOME/Library/Application Support/Devin Local Auto Sidekick/devin-local-auto-sidekick.pyz" usage
 ```
 
-For Desktop Next, use `Devin Auto Fusion Next` in the path. From a build directory, run `python3 devin-auto-fusion.pyz usage`. If the JSON status isn't `PASS`, check your login and run `/usage` in the regular CLI. A changed output format or an unanswered startup prompt can prevent a reading. The proxy never accepts startup prompts automatically or records an unknown balance as zero.
+For Desktop Next, use `Devin Local Auto Sidekick Next` in the path. From a build directory, run `python3 devin-local-auto-sidekick.pyz usage`. If the JSON status isn't `PASS`, check your login and run `/usage` in the regular CLI. A changed output format or an unanswered startup prompt can prevent a reading. The proxy never accepts startup prompts automatically or records an unknown balance as zero.
 
-**The menu is blank or shows old choices.** Select a trusted Local folder and **Devin Auto Fusion**, then allow time for the quota check. After an upgrade, run **Reload ACP Connections**. If the old choices remain, open a new Local conversation and select the agent again.
+**The menu is blank or shows old choices.** Select a trusted Local folder and **Devin Local Auto Sidekick**, then allow time for the quota check. After an upgrade, run **Reload ACP Connections**. If the old choices remain, open a new Local conversation and select the agent again.
 
 **A prompt was blocked.** The proxy verifies the pair, standard speed when available, and XHigh for the Lead. Depending on the session, it reads XHigh from `thought_level` or the exact model ID. If the CLI can't confirm the configuration, the prompt stays unsent. Run `check` again and compare the [CLI changelog](https://docs.devin.ai/cli/changelog/stable) with the [tested model IDs](DEVELOPMENT.md#fusion-model-ids).
 
@@ -91,23 +93,23 @@ For Desktop Next, use `Devin Auto Fusion Next` in the path. From a build directo
 
 ## Installed files and removal
 
-| Channel | ACP registry | Directory containing `devin-auto-fusion.pyz` |
+| Channel | ACP registry | Directory containing `devin-local-auto-sidekick.pyz` |
 | --- | --- | --- |
-| Desktop | `~/.windsurf/acp/registry.json` | `~/Library/Application Support/Devin Auto Fusion/` |
-| Desktop Next | `~/.windsurf-next/acp/registry.json` | `~/Library/Application Support/Devin Auto Fusion Next/` |
+| Desktop | `~/.windsurf/acp/registry.json` | `~/Library/Application Support/Devin Local Auto Sidekick/` |
+| Desktop Next | `~/.windsurf-next/acp/registry.json` | `~/Library/Application Support/Devin Local Auto Sidekick Next/` |
 
 The installer preserves other agents and extensions. It backs up an existing registry beside the original before changing it. Keep these backups private. It stops on conflicting registrations, unrecognized registry formats, symlinked destination files, or an installed executable with different contents.
 
 To remove the agent, run the following command with the same build you installed, then run **Reload ACP Connections** again.
 
 ```sh
-python3 devin-auto-fusion.pyz uninstall
+python3 devin-local-auto-sidekick.pyz uninstall
 ```
 
 The uninstaller removes its own registration and deletes the installed executable only if the contents match. Backups and lock files remain. To upgrade, keep a copy of the old executable and run `check` with the new one first. Run `uninstall` with the old build, then `install` with the new build and **Reload ACP Connections**. If installation fails, reinstall the old copy.
 
 ## Development and license
 
-[GitLab](https://gitlab.com/kmats/devin-auto-fusion) hosts the source, issues, and merge requests. [GitHub](https://github.com/k-mats/devin-auto-fusion) is an automatically updated mirror. See the [development guide](DEVELOPMENT.md) for tests, packaging, and the ACP flow.
+[GitLab](https://gitlab.com/kmats/devin-local-auto-sidekick) hosts the source, issues, and merge requests. [GitHub](https://github.com/k-mats/devin-local-auto-sidekick) is an automatically updated mirror. See the [development guide](DEVELOPMENT.md) for tests, packaging, and the ACP flow.
 
 The code and documentation are available under the [MIT License](LICENSE). Keep the copyright and license notices with copies or substantial portions of the project. The executable includes `LICENSE`. This project is independent of Cognition. Devin Desktop, Devin CLI, and connected services are subject to their respective terms.

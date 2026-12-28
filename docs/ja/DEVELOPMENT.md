@@ -2,7 +2,7 @@
 
 [English](../../DEVELOPMENT.md) · 日本語 · [README](README.md)
 
-[GitLab](https://gitlab.com/kmats/devin-auto-fusion) で開発しています。[Issues](https://gitlab.com/kmats/devin-auto-fusion/-/issues) と [Merge Requests](https://gitlab.com/kmats/devin-auto-fusion/-/merge_requests) は GitLab で受け付け、ブランチとタグは [GitHub](https://github.com/k-mats/devin-auto-fusion) に自動同期します。
+[GitLab](https://gitlab.com/kmats/devin-local-auto-sidekick) で開発しています。[Issues](https://gitlab.com/kmats/devin-local-auto-sidekick/-/issues) と [Merge Requests](https://gitlab.com/kmats/devin-local-auto-sidekick/-/merge_requests) は GitLab で受け付け、ブランチとタグは [GitHub](https://github.com/k-mats/devin-local-auto-sidekick) に自動同期します。
 
 `main` でソース、テスト、ビルド手順を管理します。`v1.0.0` は最初に配布した実行ファイルとソース ZIP を再生成できる時点です。Git 導入前の実装は最初のコミットにまとめました。
 
@@ -25,8 +25,8 @@ git status --short
 
 | コマンド | 確認できること |
 | --- | --- |
-| `python3 dist/devin-auto-fusion.pyz usage` | 日次・週次の残量と、その残量で選ばれる Sidekick を JSON で表示します。 |
-| `python3 dist/devin-auto-fusion.pyz check` | 残量を読み、1つの一時 ACP セッションで Sidekick を切り替えて元に戻し、各段階で Lead が XHigh で、表示候補が選んだ構成1件だけであることを確認します。 |
+| `python3 dist/devin-local-auto-sidekick.pyz usage` | 日次・週次の残量と、その残量で選ばれる Sidekick を JSON で表示します。 |
+| `python3 dist/devin-local-auto-sidekick.pyz check` | 残量を読み、1つの一時 ACP セッションで Sidekick を切り替えて元に戻し、各段階で Lead が XHigh で、表示候補が選んだ構成1件だけであることを確認します。 |
 
 `check` が失敗した場合は `usage` を単独で実行すると、残量の読み取りと ACP の設定変更を切り分けられます。Desktop の設定やトラブル対応は [README](README.md) を参照してください。
 
@@ -45,7 +45,7 @@ CLI が返した全候補は `Session.options` に保持します。Desktop で�
 
 起動時に Desktop が再送する古いモデル設定を除外し、管理対象の項目への変更要求はプロキシ内で処理します。表示内容が変わると `config_option_update` で通知します。セッション作成前の `session/options` には確認待ちの表示を返します。待機中に残量の監視は行いません。
 
-`tests/test_picker.py` は初期化、会話の再開、古い選択の再送、設定通知、キャンセルを検証します。実機では信頼できるフォルダを Local で開き、**Devin Auto Fusion** を選びます。モデル欄とメニュー内の候補1件がどちらも残量に合った構成を示すか、プロンプトを送らずに確認できます。
+`tests/test_picker.py` は初期化、会話の再開、古い選択の再送、設定通知、キャンセルを検証します。実機では信頼できるフォルダを Local で開き、**Devin Local Auto Sidekick** を選びます。モデル欄とメニュー内の候補1件がどちらも残量に合った構成を示すか、プロンプトを送らずに確認できます。
 
 ## Fusion のモデル ID
 
@@ -64,17 +64,17 @@ XHigh を指定した ID が候補にあれば優先します。独立した `th
 
 - 配布用のコードは `app/` で修正します。ビルドした `dist/`、資格情報、個別の設定とログはコミット対象から外します。
 - 使い方や開発手順を変更するときは、英語版と日本語版を一緒に更新してください。
-- `dist/devin-auto-fusion.pyz` にはアプリ本体と MIT ライセンスが入ります。`dist/devin-auto-fusion-source.zip` にはソース、テスト、ビルドスクリプト、ライセンスと両言語のドキュメントが入ります。
-- リリース時は `app/desktop.py` の `VERSION` とタグの番号を合わせます。たとえば `1.1.1` のタグは `v1.1.1` です。タグは GitLab にプッシュします。
+- `dist/devin-local-auto-sidekick.pyz` にはアプリ本体と MIT ライセンスが入ります。`dist/devin-local-auto-sidekick-source.zip` にはソース、テスト、ビルドスクリプト、ライセンスと両言語のドキュメントが入ります。
+- リリース時は `app/desktop.py` の `VERSION` とタグの番号を合わせます。たとえば `1.2.0` のタグは `v1.2.0` です。タグは GitLab にプッシュします。
 
 ## 履歴の持ち運び
 
 バックアップはコミット済みのブランチとタグをまとめた Git bundle です。未コミットの変更は入りません。最初の2行をリポジトリのルートで実行すると新しいバックアップを作成し検証できます。最後の1行は別のディレクトリに復元するときに使います。
 
 ```sh
-git bundle create ../devin-auto-fusion.bundle HEAD --branches --tags
-git bundle verify ../devin-auto-fusion.bundle
-git clone ../devin-auto-fusion.bundle ../devin-auto-fusion-restored
+git bundle create ../devin-local-auto-sidekick.bundle HEAD --branches --tags
+git bundle verify ../devin-local-auto-sidekick.bundle
+git clone ../devin-local-auto-sidekick.bundle ../devin-local-auto-sidekick-restored
 ```
 
 `git clone` でこのバックアップを使うと、復元先の `origin` がローカルの bundle ファイルを指します。ネットワークへの公開や継続的な同期は行われません。

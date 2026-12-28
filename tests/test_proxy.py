@@ -160,7 +160,7 @@ class Packaging(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.home=Path(folder.name)
         subprocess.run([sys.executable,str(ROOT/"build.py"),str(self.home)],check=True,stdout=subprocess.DEVNULL)
-        self.source=self.home/"devin-auto-fusion.pyz"
+        self.source=self.home/"devin-local-auto-sidekick.pyz"
         self.dev=self.home/"mock devin"
         shutil.copyfile(ROOT/"tests/fake_devin.py",self.dev)
         self.dev.chmod(0o700)
@@ -173,12 +173,12 @@ class Packaging(unittest.TestCase):
     def test_distribution_license(self):
         notice = (ROOT / "LICENSE").read_bytes()
         self.assertTrue(notice.startswith(b"MIT License\n"))
-        self.assertIn(b"Devin Auto Fusion contributors", notice)
+        self.assertIn(b"Devin Local Auto Sidekick contributors", notice)
         self.assertEqual(desktop.entry(self.dest, str(self.dev))["license"], "MIT")
         with ZipFile(self.source) as app:
             self.assertEqual(app.read("LICENSE"), notice)
-        with ZipFile(self.home / "devin-auto-fusion-source.zip") as sources:
-            self.assertEqual(sources.read("devin-auto-fusion/LICENSE"), notice)
+        with ZipFile(self.home / "devin-local-auto-sidekick-source.zip") as sources:
+            self.assertEqual(sources.read("devin-local-auto-sidekick/LICENSE"), notice)
 
     def test_register_and_remove(self):
         self.reg.parent.mkdir(parents=True)
@@ -193,9 +193,33 @@ class Packaging(unittest.TestCase):
         self.assertEqual(original,json.loads(self.reg.read_text()))
         self.assertFalse(self.dest.exists())
 
+    def test_renamed_agent_and_channels(self):
+        for next_channel in (False, True):
+            registry, package = desktop.paths(self.home, next_channel)
+            suffix = " Next" if next_channel else ""
+            self.assertEqual(package.parent.name, "Devin Local Auto Sidekick" + suffix)
+            self.assertEqual(package.name, self.source.name)
+            self.assertEqual(registry.parent.parent.name, ".windsurf-next" if next_channel else ".windsurf")
+            agent = desktop.entry(package, str(self.dev))
+            self.assertEqual(agent["id"], "local-devin-auto-sidekick")
+            self.assertEqual(agent["name"], "Devin Local Auto Sidekick")
+            for command in agent["distribution"]["binary"].values():
+                self.assertIn(str(package), command["args"])
+
+    def test_install_preserves_legacy_agent_until_explicit_removal(self):
+        self.reg.parent.mkdir(parents=True)
+        legacy = {"id": "local-devin-auto-fusion", "name": "Devin Auto Fusion"}
+        self.reg.write_text(json.dumps({"agents":[legacy]}))
+        self.install()
+        agents = json.loads(self.reg.read_text())["agents"]
+        self.assertEqual(agents[0], legacy)
+        self.assertEqual(agents[1]["id"], desktop.ID)
+        self.install(True)
+        self.assertEqual(json.loads(self.reg.read_text())["agents"], [legacy])
+
     def test_no_clobber(self):
         self.reg.parent.mkdir(parents=True)
-        for text in ['{"agents":[{"id":"local-devin-auto-fusion"}]}','not json','{"agents":[],"agents":[]}']:
+        for text in ['{"agents":[{"id":"local-devin-auto-sidekick"}]}','not json','{"agents":[],"agents":[]}']:
             self.reg.write_text(text)
             with self.assertRaises(ValueError):self.install()
             self.assertEqual(text,self.reg.read_text())

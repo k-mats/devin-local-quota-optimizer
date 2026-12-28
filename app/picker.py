@@ -6,7 +6,7 @@ from policy import SONNET, SWE, Unverified, verify
 LABELS = {
     SONNET: ("auto-sonnet-56", "Astra XHigh + Sonnet 5.6"),
     SWE: ("auto-swe-21", "Astra XHigh + SWE-2.1"),
-    None: ("auto-pending", "Auto Fusion (pending)"),
+    None: ("auto-pending", "Auto Sidekick (pending)"),
 }
 MANAGED = {"model", "model_config", "thought_level", "speed", "fast_mode",
            "free_only", "sidekick", "lead", "reasoning_effort"}

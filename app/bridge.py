@@ -27,7 +27,7 @@ def error(i, message, code=-32000):
 
 
 def info(msg):
-    print("[Devin Auto Fusion]", msg, file=sys.stderr, flush=True)
+    print("[Devin Local Auto Sidekick]", msg, file=sys.stderr, flush=True)
 
 
 def emit(obj):
@@ -164,7 +164,7 @@ class Bridge:
             if self.sessions.get(sid) is s:
                 del self.sessions[sid]
             why = str(exc) if isinstance(exc, Unverified) else "初期設定を確認できません。"
-            self.send(error(msg["id"], "Devin Auto Fusion: " + why))
+            self.send(error(msg["id"], "Devin Local Auto Sidekick: " + why))
 
     def notify_options(self, sid, s):
         visible = picker.visible(s.options)
@@ -197,7 +197,7 @@ class Bridge:
             s.active = False
             if s.sequence == epoch:
                 why = str(exc) if isinstance(exc, Unverified) else "設定を確認できません。"
-                self.send(error(i, "Devin Auto Fusion: " + why + " プロンプトは未送信です。"))
+                self.send(error(i, "Devin Local Auto Sidekick: " + why + " プロンプトは未送信です。"))
         finally:
             if s.sequence == epoch:
                 s.preparing = None
@@ -237,9 +237,9 @@ class Bridge:
             # Acknowledge the actual selection without forwarding an alias.
             if "id" in msg:
                 if not s or s.opening:
-                    self.send(error(msg["id"], "Auto Fusion の設定を確認中です。"))
+                    self.send(error(msg["id"], "Auto Sidekick の設定を確認中です。"))
                 elif method == "session/set_model":
-                    self.send(error(msg["id"], "Auto Fusion がモデルを管理しています。", -32602))
+                    self.send(error(msg["id"], "Auto Sidekick がモデルを管理しています。", -32602))
                 else:
                     self.send(result(msg["id"], configOptions=s.displayed or picker.visible(s.options)))
             return
@@ -247,7 +247,7 @@ class Bridge:
             if "id" not in msg:
                 return
             if not s:
-                self.send(error(msg["id"], "先に Devin Auto Fusion でセッションを開いてください。"))
+                self.send(error(msg["id"], "先に Devin Local Auto Sidekick でセッションを開いてください。"))
                 return
             if s.opening or s.preparing or s.active or s.editing:
                 self.send(error(msg["id"], "このセッションは処理中のため送信できません。"))
@@ -301,11 +301,11 @@ class Bridge:
         if method in OPEN and "error" not in msg:
             key = data.get("sessionId") or sid
             if not isinstance(key, str) or not key or (sid and key != sid):
-                self.send(error(old, "Auto Fusion: セッション ID を確認できません。"))
+                self.send(error(old, "Auto Sidekick: セッション ID を確認できません。"))
                 return
             previous = self.sessions.get(key)
             if previous and (previous.opening or previous.preparing or previous.active or previous.editing):
-                self.send(error(old, "Auto Fusion: この会話は処理中です。"))
+                self.send(error(old, "Auto Sidekick: この会話は処理中です。"))
                 return
             new = self.sessions[key] = Session(data.get("configOptions") or [], opening=True)
             self.spawn(self.opened(dict(msg, id=old), key, new))
@@ -367,7 +367,7 @@ class Bridge:
         else:
             print("quota unavailable", report.get("status"), flush=True)
         hello = await self.call("initialize", protocolVersion=1, clientCapabilities={},
-                                clientInfo=dict(name="devin-auto-fusion-check", version="1.0"))
+                                clientInfo=dict(name="devin-local-auto-sidekick-check", version="1.0"))
         print("initialize OK", flush=True)
         data = await self.call("session/new", cwd=cwd, mcpServers=[])
         sid = data.get("sessionId")

@@ -1,8 +1,8 @@
-# Developing Devin Auto Fusion
+# Developing Devin Local Auto Sidekick
 
 English · [日本語](docs/ja/DEVELOPMENT.md) · [README](README.md)
 
-Development happens on [GitLab](https://gitlab.com/kmats/devin-auto-fusion). Please [open issues](https://gitlab.com/kmats/devin-auto-fusion/-/issues) and [submit merge requests](https://gitlab.com/kmats/devin-auto-fusion/-/merge_requests) there. GitLab pushes branches and tags to the [GitHub mirror](https://github.com/k-mats/devin-auto-fusion).
+Development happens on [GitLab](https://gitlab.com/kmats/devin-local-auto-sidekick). Please [open issues](https://gitlab.com/kmats/devin-local-auto-sidekick/-/issues) and [submit merge requests](https://gitlab.com/kmats/devin-local-auto-sidekick/-/merge_requests) there. GitLab pushes branches and tags to the [GitHub mirror](https://github.com/k-mats/devin-local-auto-sidekick).
 
 ## Run the offline checks
 
@@ -23,8 +23,8 @@ Run either command from the repository root after building. Neither sends a mode
 
 | Command | What it checks |
 | --- | --- |
-| `python3 dist/devin-auto-fusion.pyz usage` | Prints JSON with daily and weekly quota readings and the Sidekick the proxy would select. |
-| `python3 dist/devin-auto-fusion.pyz check` | Reads the quota, switches to the other Sidekick and back in one temporary ACP session, and verifies XHigh and a single matching menu choice at each step. |
+| `python3 dist/devin-local-auto-sidekick.pyz usage` | Prints JSON with daily and weekly quota readings and the Sidekick the proxy would select. |
+| `python3 dist/devin-local-auto-sidekick.pyz check` | Reads the quota, switches to the other Sidekick and back in one temporary ACP session, and verifies XHigh and a single matching menu choice at each step. |
 
 If `check` fails, run `usage` separately to isolate quota parsing from ACP configuration. See the [README](README.md) for Desktop setup and troubleshooting.
 
@@ -43,7 +43,7 @@ The bridge keeps the full CLI catalog in `Session.options`. Desktop groups nativ
 
 The proxy filters cached selections on startup and handles edits to managed fields locally. It sends `config_option_update` when the visible options change. A `session/options` request before a session exists gets a pending label. There is no idle polling.
 
-`tests/test_picker.py` covers startup, reopening, stale selections, notifications, and cancellation. For a visual check, open a trusted Local folder in Desktop, select **Devin Auto Fusion**, and open the model menu. Verify that the button and the only choice agree with the current quota. You can do this without sending a prompt.
+`tests/test_picker.py` covers startup, reopening, stale selections, notifications, and cancellation. For a visual check, open a trusted Local folder in Desktop, select **Devin Local Auto Sidekick**, and open the model menu. Verify that the button and the only choice agree with the current quota. You can do this without sending a prompt.
 
 ## Fusion model IDs
 
@@ -62,8 +62,8 @@ The proxy prefers the explicit XHigh ID when advertised. If the session exposes 
 
 - Edit the application in `app/`. Keep credentials, local settings, logs, and generated files out of Git.
 - Keep [the English README](README.md) and [its Japanese translation](docs/ja/README.md) in sync. Update both development guides when the workflow changes.
-- `dist/devin-auto-fusion.pyz` contains the Python application and the MIT license. `dist/devin-auto-fusion-source.zip` includes the source, tests, build script, license, and both language versions of the guides.
-- Match the version in `app/desktop.py` to the release tag, for example `1.1.1` and `v1.1.1`. Publish release tags on GitLab.
+- `dist/devin-local-auto-sidekick.pyz` contains the Python application and the MIT license. `dist/devin-local-auto-sidekick-source.zip` includes the source, tests, build script, license, and both language versions of the guides.
+- Match the version in `app/desktop.py` to the release tag, for example `1.2.0` and `v1.2.0`. Publish release tags on GitLab.
 - The first commit collects the work that predates Git tracking. The `v1.0.0` tag preserves the source for rebuilding the original executable and source ZIP.
 
 ## Back up and restore the Git history
@@ -71,14 +71,14 @@ The proxy prefers the explicit XHigh ID when advertised. If the session exposes 
 A Git bundle contains committed history and the selected refs. Uncommitted changes are excluded. From the repository root, create and verify a backup.
 
 ```sh
-git bundle create ../devin-auto-fusion.bundle HEAD --branches --tags
-git bundle verify ../devin-auto-fusion.bundle
+git bundle create ../devin-local-auto-sidekick.bundle HEAD --branches --tags
+git bundle verify ../devin-local-auto-sidekick.bundle
 ```
 
 To restore the backup into a separate directory, run the following command.
 
 ```sh
-git clone ../devin-auto-fusion.bundle ../devin-auto-fusion-restored
+git clone ../devin-local-auto-sidekick.bundle ../devin-local-auto-sidekick-restored
 ```
 
 The restored clone's `origin` points to the local bundle. Cloning the bundle does not publish anything or set up mirroring.

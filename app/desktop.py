@@ -8,23 +8,23 @@ import tempfile
 import time
 import zipfile
 
-ID = "local-devin-auto-fusion"
-NAME = "Devin Auto Fusion"
-VERSION = "1.1.1"
+ID = "local-devin-auto-sidekick"
+NAME = "Devin Local Auto Sidekick"
+VERSION = "1.2.0"
 
 
 def paths(home, next_channel):
     settings = ".windsurf-next" if next_channel else ".windsurf"
-    dest = "Devin Auto Fusion Next" if next_channel else NAME
+    dest = "Devin Local Auto Sidekick Next" if next_channel else NAME
     return (home / settings / "acp/registry.json",
-            home / "Library/Application Support" / dest / "devin-auto-fusion.pyz")
+            home / "Library/Application Support" / dest / "devin-local-auto-sidekick.pyz")
 
 
 def entry(package, devin):
     py = "/usr/bin/python3" if Path("/usr/bin/python3").is_file() else sys.executable
     cmd = {"archive": "", "cmd": py, "args": ["-I", "-B", str(package), "proxy", "--devin", devin]}
     return dict(id=ID, name=NAME, version=VERSION, authors=["Local"],
-                description="Devin CLI with quota-aware Fusion sidekick selection.",
+                description="Automatically switches the Fusion Sidekick in Devin Local based on your remaining Devin quota. The Lead stays fixed.",
                 license="MIT", distribution={"binary": {
                     "darwin-aarch64": cmd, "darwin-x86_64": cmd}})
 
@@ -66,7 +66,7 @@ def apply(home, source, devin, next_channel=False, remove=False, preview=False):
         print("Already unregistered.")
         return
     registry.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with (registry.parent / ".devin-auto-fusion.lock").open("a") as lock:
+    with (registry.parent / ".devin-local-auto-sidekick.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         original = registry.read_bytes() if registry.exists() else None
         cfg = (json.loads(original, object_pairs_hook=safe_dict) if original is not None else

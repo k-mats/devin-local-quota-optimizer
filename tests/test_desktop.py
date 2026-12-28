@@ -35,7 +35,7 @@ class Desktop(unittest.TestCase):
             shutil.copyfile(ROOT/"tests/fake_devin.py",cli)
             cli.chmod(0o700)
             subprocess.run([sys.executable,str(ROOT/"build.py"),folder],check=True,stdout=subprocess.DEVNULL)
-            app=root/"devin-auto-fusion.pyz"
+            app=root/"devin-local-auto-sidekick.pyz"
             registry,pkg=desktop.paths(root,False)
             env=dict(os.environ,HOME=folder,FIXTURE=folder)
             subprocess.run([sys.executable,"-I",str(app),"install","--devin",str(cli)],
