@@ -20,7 +20,7 @@ CHOICE = {A: ("auto-sonnet-56", "Astra XHigh + Sonnet 5.6"),
           B: ("auto-swe-21", "Astra XHigh + SWE-2.1")}
 
 
-class Picker(unittest.IsolatedAsyncioTestCase):
+class BridgeTestCase(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.calls = []
         self.output = []
@@ -54,6 +54,8 @@ class Picker(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0)
         self.fail("expected internal call " + str(count))
 
+
+class Picker(BridgeTestCase):
     async def test_preflight_and_cached_startup_options(self):
         self.request("options", cwd="/tmp")
         self.reply(configOptions=options(A, "xhigh") + OTHER, models={"currentModelId": A})

@@ -1,12 +1,12 @@
 """Project raw Devin options into one Desktop choice, keeping CLI IDs private."""
-from policy import SONNET, SWE, Unverified, verify
+from policy import SONNET, SWE, Unverified, mode, verify
 
 # Desktop groups native fusion-* values together under "Fusion", ignoring name.
 # These IDs only travel between Desktop and this proxy.
 LABELS = {
     SONNET: ("auto-sonnet-56", "Astra XHigh + Sonnet 5.6"),
     SWE: ("auto-swe-21", "Astra XHigh + SWE-2.1"),
-    None: ("auto-pending", "Auto Sidekick (pending)"),
+    None: ("auto-pending", "Quota Optimizer (pending)"),
 }
 MANAGED = {"model", "model_config", "thought_level", "speed", "fast_mode",
            "free_only", "sidekick", "lead", "reasoning_effort"}
@@ -41,6 +41,8 @@ def visible(options, *, pending=False):
 def project(data, options, *, pending=False):
     # Legacy ACP clients may otherwise fall back to the full model catalog.
     out = dict(data, configOptions=visible(options, pending=pending))
+    if not pending and isinstance(out.get("modes"), dict) and mode(options):
+        out["modes"] = dict(out["modes"], currentModeId=mode(options))
     out.pop("models", None)
     return out
 

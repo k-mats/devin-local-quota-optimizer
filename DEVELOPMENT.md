@@ -1,8 +1,8 @@
-# Developing Devin Local Auto Sidekick
+# Developing Devin Local Quota Optimizer
 
 English · [日本語](docs/ja/DEVELOPMENT.md) · [README](README.md)
 
-Development happens on [GitLab](https://gitlab.com/kmats/devin-local-auto-sidekick). Please [open issues](https://gitlab.com/kmats/devin-local-auto-sidekick/-/issues) and [submit merge requests](https://gitlab.com/kmats/devin-local-auto-sidekick/-/merge_requests) there. GitLab pushes branches and tags to the [GitHub mirror](https://github.com/k-mats/devin-local-auto-sidekick).
+Development happens on [GitLab](https://gitlab.com/kmats/devin-local-quota-optimizer). Please [open issues](https://gitlab.com/kmats/devin-local-quota-optimizer/-/issues) and [submit merge requests](https://gitlab.com/kmats/devin-local-quota-optimizer/-/merge_requests) there. GitLab pushes branches and tags to the [GitHub mirror](https://github.com/k-mats/devin-local-quota-optimizer).
 
 ## Run the offline checks
 
@@ -23,8 +23,8 @@ Run either command from the repository root after building. Neither sends a mode
 
 | Command | What it checks |
 | --- | --- |
-| `python3 dist/devin-local-auto-sidekick.pyz usage` | Prints JSON with daily and weekly quota readings and the Sidekick the proxy would select. |
-| `python3 dist/devin-local-auto-sidekick.pyz check` | Reads the quota, switches to the other Sidekick and back in one temporary ACP session, and verifies XHigh and a single matching menu choice at each step. |
+| `python3 dist/devin-local-quota-optimizer.pyz usage` | Prints JSON with daily and weekly quota readings and the Sidekick the proxy would select. |
+| `python3 dist/devin-local-quota-optimizer.pyz check` | Reads the quota, switches to the other Sidekick and back in one temporary ACP session, and verifies XHigh and a single matching menu choice at each step. |
 
 If `check` fails, run `usage` separately to isolate quota parsing from ACP configuration. See the [README](README.md) for Desktop setup and troubleshooting.
 
@@ -32,14 +32,22 @@ If `check` fails, run `usage` separately to isolate quota parsing from ACP confi
 
 1. `app/bridge.py` checks quota when opening a session (`session/new`, `session/load`, or `session/resume`) and again before each `session/prompt`. An asynchronous task performs the check so the bridge can keep reading ACP replies. Each session has its own state. A second prompt in a busy session is rejected while other sessions can continue.
 2. `app/quota.py` runs `/usage` in a separate pseudoterminal and parses the daily and weekly windows. The bridge allows 20 seconds for this check.
-3. `app/policy.py` selects a Sidekick, checks the model options advertised by the session, and verifies the configuration returned by ACP. Missing quota data selects SWE-2.1. An unverified configuration blocks the prompt.
+3. `app/policy.py` chooses a Sidekick and derives the mode from that same decision. Missing quota data selects SWE-2.1 and requests Code if currently in Smart. An unverified change blocks the prompt.
 4. On startup, the bridge returns the verified configuration to Desktop. Before a prompt, it updates the menu if needed and forwards the prompt once. It relays streamed output, tool notifications, permission requests, replies, and cancellations. A cancellation during preparation stops the pending prompt. The bridge never retries a forwarded prompt automatically.
 
 `app/desktop.py` handles installation and removal. `tests/test_desktop.py` launches the command written to a temporary registry and simulates 100% → 5% → 100% remaining in one conversation. It exercises Sonnet → SWE → Sonnet with both effort representations below and checks the model ID at the receiving end.
 
+## Session modes
+
+Version 1.3.0 maps Sonnet to `smart` and SWE to Code (`accept-edits`, or `code` if advertised). Only Code and Smart participate. The proxy never switches into or out of Ask, Plan or Bypass. It uses the session's current mode on each check, without storing how it was selected. If Smart is unavailable it leaves Code alone. If a downgrade from Smart cannot be confirmed, the prompt stays unsent.
+
+The proxy sends `session/set_config_option` only for a necessary, advertised change and verifies the resulting mode, Fusion pair, speed and effort. It also tracks mode-only notifications and legacy `session/set_mode` acknowledgements. Opening replies keep `modes.currentModeId` in sync with the final `configOptions`. See [ACP session configuration](https://agentclientprotocol.com/protocol/session-config-options).
+
+`tests/test_modes.py` covers boundaries, protected modes, manual changes, missing options, conflicting notifications and cancellation. `tests/test_desktop.py` checks Smart → Code → Smart on the receiving CLI and in Desktop's options. The packaged `check` prints the mode for each step. If you see `mode=not advertised`, the CLI exposed no mode selector and the check only exercised Fusion.
+
 ## Agent icon
 
-The installer embeds [app/icon.svg](app/icon.svg) in the ACP registry's `icon` field as a data URI. Desktop uses it as a monochrome mask in **App Settings → Agents**. After **Reload ACP Connections**, check that both arrows are visible. On Home, Desktop 3.18.13 prioritizes its own logo for agents with “Devin” in the display name or `cognition.ai/` keys in the advertised capabilities. The proxy forwards those capabilities unchanged.
+The installer embeds [app/icon.svg](app/icon.svg) in the ACP registry's `icon` field as a data URI. Desktop uses it as a monochrome mask in **App Settings → Agents**. After **Reload ACP Connections**, check that the Q and its gauge needle are visible. On Home, Desktop 3.18.13 prioritizes its own logo for agents with “Devin” in the display name or `cognition.ai/` keys in the advertised capabilities. The proxy forwards those capabilities unchanged.
 
 ## Desktop model picker
 
@@ -47,7 +55,7 @@ The bridge keeps the full CLI catalog in `Session.options`. Desktop groups nativ
 
 The proxy filters cached selections on startup and handles edits to managed fields locally. It sends `config_option_update` when the visible options change. A `session/options` request before a session exists gets a pending label. There is no idle polling.
 
-`tests/test_picker.py` covers startup, reopening, stale selections, notifications, and cancellation. For a visual check, open a trusted Local folder in Desktop, select **Devin Local Auto Sidekick**, and open the model menu. Verify that the button and the only choice agree with the current quota. You can do this without sending a prompt.
+`tests/test_picker.py` covers startup, reopening, stale selections, notifications, and cancellation. For a visual check, open a trusted Local folder in Desktop, select **Devin Local Quota Optimizer**, and open the model menu. Verify that the button and the only choice agree with the current quota. You can do this without sending a prompt.
 
 ## Fusion model IDs
 
@@ -66,7 +74,7 @@ The proxy prefers the explicit XHigh ID when advertised. If the session exposes 
 
 - Edit the application in `app/`. Keep credentials, local settings, logs, and generated files out of Git.
 - Keep [the English README](README.md) and [its Japanese translation](docs/ja/README.md) in sync. Update both development guides when the workflow changes.
-- `dist/devin-local-auto-sidekick.pyz` contains the Python application and the MIT license. `dist/devin-local-auto-sidekick-source.zip` includes the source, tests, build script, license, and both language versions of the guides.
+- `dist/devin-local-quota-optimizer.pyz` contains the Python application and the MIT license. `dist/devin-local-quota-optimizer-source.zip` includes the source, tests, build script, license, and both language versions of the guides.
 - Match the version in `app/desktop.py` to the release tag, for example `1.2.0` and `v1.2.0`. Publish release tags on GitLab.
 - The first commit collects the work that predates Git tracking. The `v1.0.0` tag preserves the source for rebuilding the original executable and source ZIP.
 
@@ -75,14 +83,14 @@ The proxy prefers the explicit XHigh ID when advertised. If the session exposes 
 A Git bundle contains committed history and the selected refs. Uncommitted changes are excluded. From the repository root, create and verify a backup.
 
 ```sh
-git bundle create ../devin-local-auto-sidekick.bundle HEAD --branches --tags
-git bundle verify ../devin-local-auto-sidekick.bundle
+git bundle create ../devin-local-quota-optimizer.bundle HEAD --branches --tags
+git bundle verify ../devin-local-quota-optimizer.bundle
 ```
 
 To restore the backup into a separate directory, run the following command.
 
 ```sh
-git clone ../devin-local-auto-sidekick.bundle ../devin-local-auto-sidekick-restored
+git clone ../devin-local-quota-optimizer.bundle ../devin-local-quota-optimizer-restored
 ```
 
 The restored clone's `origin` points to the local bundle. Cloning the bundle does not publish anything or set up mirroring.

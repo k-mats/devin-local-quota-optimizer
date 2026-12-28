@@ -35,7 +35,7 @@ class Desktop(unittest.TestCase):
             shutil.copyfile(ROOT/"tests/fake_devin.py",cli)
             cli.chmod(0o700)
             subprocess.run([sys.executable,str(ROOT/"build.py"),folder],check=True,stdout=subprocess.DEVNULL)
-            app=root/"devin-local-auto-sidekick.pyz"
+            app=root/"devin-local-quota-optimizer.pyz"
             registry,pkg=desktop.paths(root,False)
             env=dict(os.environ,HOME=folder,FIXTURE=folder)
             subprocess.run([sys.executable,"-I",str(app),"install","--devin",str(cli)],
@@ -62,8 +62,12 @@ class Desktop(unittest.TestCase):
                     sid=new["result"]["sessionId"]
                     sonnet = ("auto-sonnet-56","Astra XHigh + Sonnet 5.6")
                     swe = ("auto-swe-21","Astra XHigh + SWE-2.1")
+                    self.assertEqual(new["result"]["modes"]["currentModeId"], "smart")
                     def only(opts, choice):
                         value, name = choice
+                        self.assertEqual(opts[0]["id"], "mode")
+                        self.assertEqual(opts[0]["currentValue"], "smart" if choice == sonnet else "accept-edits")
+                        opts = opts[1:]
                         self.assertEqual(len(opts), 1)
                         self.assertEqual(opts[0]["id"], "model")
                         self.assertEqual(opts[0]["currentValue"], value)
@@ -82,6 +86,9 @@ class Desktop(unittest.TestCase):
                         (root/"quota").write_text(f"{daily} {weekly}")
                         send(id=1,method="session/prompt",params=params,_meta={"fixture":True})
                         if uid != last:
+                            self.assertEqual(read()["params"]["update"], dict(
+                                sessionUpdate="current_mode_update",
+                                currentModeId="smart" if uid == a else "accept-edits"))
                             note=read()
                             self.assertEqual(note["method"],"session/update")
                             update=note["params"]["update"]
@@ -110,6 +117,10 @@ class Desktop(unittest.TestCase):
             self.assertEqual(log.count("session/new"),1)
             self.assertEqual(log.count("thought_level=xhigh"),0 if embedded else 3)
             self.assertEqual(log.count("usage"),4)
+            self.assertEqual([x for x in log if x.startswith("mode=")],
+                             ["mode=smart","mode=accept-edits","mode=smart"])
+            self.assertEqual([x for x in log if x.startswith("prompt-mode=")],
+                             ["prompt-mode=smart","prompt-mode=accept-edits","prompt-mode=smart"])
             self.assertEqual([x for x in log if x.startswith("model=")],["model="+a,"model="+b,"model="+a])
             self.assertFalse(any("PRIVATE" in x for x in log))
             subprocess.run([sys.executable,"-I",str(app),"uninstall"],env=env,check=True,

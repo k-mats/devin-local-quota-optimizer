@@ -6,7 +6,7 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
 ROOT = Path(__file__).resolve().parent
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "dist"
 OUT.mkdir(parents=True, exist_ok=True)
-APP = OUT / "devin-local-auto-sidekick.pyz"
+APP = OUT / "devin-local-quota-optimizer.pyz"
 LICENSE = ROOT / "LICENSE"
 if not LICENSE.is_file():
     raise FileNotFoundError("The project LICENSE is required for distribution")
@@ -26,9 +26,9 @@ with ZipFile(APP, "w") as z:
         write(z, src.name, src)
 print(APP)
 if (ROOT / "README.md").is_file():
-    with ZipFile(OUT / "devin-local-auto-sidekick-source.zip", "w") as z:
-        write(z, "devin-local-auto-sidekick/LICENSE", LICENSE)
+    with ZipFile(OUT / "devin-local-quota-optimizer-source.zip", "w") as z:
+        write(z, "devin-local-quota-optimizer/LICENSE", LICENSE)
         for pat in ("README.md", "DEVELOPMENT.md", "docs/ja/README.md", "docs/ja/DEVELOPMENT.md",
                     "build.py", "app/*.py", "app/icon.svg", "tests/*.py"):
             for src in sorted(ROOT.glob(pat)):
-                write(z, "devin-local-auto-sidekick/" + str(src.relative_to(ROOT)), src)
+                write(z, "devin-local-quota-optimizer/" + str(src.relative_to(ROOT)), src)

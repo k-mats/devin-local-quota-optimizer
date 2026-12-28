@@ -43,6 +43,7 @@ def send(**msg):
 def acp():
     models = {}
     reverse = {}
+    modes = {"accept-edits":"Code", "smart":"Smart", "ask":"Ask", "plan":"Plan", "bypass":"Bypass Permissions"}
     embedded = (root / "embedded-effort").exists()
     ids = [sonnet, swe]
     if embedded:
@@ -64,7 +65,7 @@ def acp():
             continue
         if method == "session/new":
             sid = "s" + str(len(models)+1)
-            models[sid] = {"model":"swe-2-high", "thought_level":"high"}
+            models[sid] = {"model":"swe-2-high", "thought_level":"high", "mode":"accept-edits"}
         else:
             sid = p["sessionId"]
         state = models[sid]
@@ -77,6 +78,10 @@ def acp():
             if k == "model":
                 assert v in ids
                 state["thought_level"] = "high"
+            elif k == "mode":
+                assert v in modes
+                update = dict(sessionUpdate="current_mode_update", currentModeId=v)
+                send(method="session/update", params=dict(sessionId=sid, update=update))
             else:
                 assert not embedded and k == "thought_level"
             state[k] = v
@@ -87,12 +92,19 @@ def acp():
             opts = [dict(id=k, type="select", category=k, currentValue=state[k],
                          options=[dict(value=x, name=x) for x in options])
                     for k,options in fields]
+            opts.append(dict(id="mode", type="select", category="mode", currentValue=state["mode"],
+                             options=[dict(value=k, name=v) for k,v in modes.items()]))
             if embedded:
                 update = dict(sessionUpdate="config_option_update", configOptions=opts)
                 send(method="session/update", params=dict(sessionId=sid, update=update))
-            send(id=key, result=dict(sessionId=sid, configOptions=opts))
+            result = dict(sessionId=sid, configOptions=opts)
+            if method == "session/new":
+                result["modes"] = dict(currentModeId=state["mode"],
+                                       availableModes=[dict(id=k, name=v) for k,v in modes.items()])
+            send(id=key, result=result)
         elif method == "session/prompt":
             assert state["model"] in ids
+            event("prompt-mode=" + state["mode"])
             if embedded:
                 assert "-xhigh-sidekick-" in state["model"]
             else:

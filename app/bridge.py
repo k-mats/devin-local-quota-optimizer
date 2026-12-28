@@ -5,7 +5,7 @@ import sys
 from dataclasses import dataclass, field
 
 import picker
-from policy import Unverified, choose, configure, remaining, verify, SWE, SONNET
+from policy import Unverified, choose, configure, mode, remaining, verify, with_mode, SWE, SONNET
 
 LIMIT = 64 * 1024 * 1024
 OPEN = {"session/new", "session/load", "session/resume"}
@@ -27,7 +27,7 @@ def error(i, message, code=-32000):
 
 
 def info(msg):
-    print("[Devin Local Auto Sidekick]", msg, file=sys.stderr, flush=True)
+    print("[Devin Local Quota Optimizer]", msg, file=sys.stderr, flush=True)
 
 
 def emit(obj):
@@ -86,7 +86,7 @@ class Bridge:
         self.check = check
         self.serial = 0
         self.local = {}       # Internally generated calls, never visible to Desktop.
-        self.forwarded = {}   # Backend ID -> (original client ID, method, session ID).
+        self.forwarded = {}   # Backend ID -> (client ID, method, session ID, legacy mode).
         self.sessions = {}
         self.jobs = set()
 
@@ -114,7 +114,11 @@ class Bridge:
         return reply["result"]
 
     async def select(self, sid, session, side):
+        epoch = session.sequence
+
         async def setter(key, value):
+            if session.sequence != epoch:
+                raise Unverified("設定変更をキャンセルしました。")
             params = dict(sessionId=sid, configId=key, value=value)
             if isinstance(value, bool):
                 params["type"] = "boolean"
@@ -127,7 +131,8 @@ class Bridge:
     def forward(self, msg, sid):
         if "id" in msg and "method" in msg:
             i = self.next_id()
-            self.forwarded[i] = (msg["id"], msg["method"], sid)
+            legacy_mode = (msg.get("params") or {}).get("modeId") if msg["method"] == "session/set_mode" else None
+            self.forwarded[i] = (msg["id"], msg["method"], sid, legacy_mode)
             msg = dict(msg, id=i)
         self.write(msg)
 
@@ -164,7 +169,7 @@ class Bridge:
             if self.sessions.get(sid) is s:
                 del self.sessions[sid]
             why = str(exc) if isinstance(exc, Unverified) else "初期設定を確認できません。"
-            self.send(error(msg["id"], "Devin Local Auto Sidekick: " + why))
+            self.send(error(msg["id"], "Devin Local Quota Optimizer: " + why))
 
     def notify_options(self, sid, s):
         visible = picker.visible(s.options)
@@ -197,7 +202,7 @@ class Bridge:
             s.active = False
             if s.sequence == epoch:
                 why = str(exc) if isinstance(exc, Unverified) else "設定を確認できません。"
-                self.send(error(i, "Devin Local Auto Sidekick: " + why + " プロンプトは未送信です。"))
+                self.send(error(i, "Devin Local Quota Optimizer: " + why + " プロンプトは未送信です。"))
         finally:
             if s.sequence == epoch:
                 s.preparing = None
@@ -237,9 +242,9 @@ class Bridge:
             # Acknowledge the actual selection without forwarding an alias.
             if "id" in msg:
                 if not s or s.opening:
-                    self.send(error(msg["id"], "Auto Sidekick の設定を確認中です。"))
+                    self.send(error(msg["id"], "Quota Optimizer の設定を確認中です。"))
                 elif method == "session/set_model":
-                    self.send(error(msg["id"], "Auto Sidekick がモデルを管理しています。", -32602))
+                    self.send(error(msg["id"], "Quota Optimizer がモデルを管理しています。", -32602))
                 else:
                     self.send(result(msg["id"], configOptions=s.displayed or picker.visible(s.options)))
             return
@@ -247,7 +252,7 @@ class Bridge:
             if "id" not in msg:
                 return
             if not s:
-                self.send(error(msg["id"], "先に Devin Local Auto Sidekick でセッションを開いてください。"))
+                self.send(error(msg["id"], "先に Devin Local Quota Optimizer でセッションを開いてください。"))
                 return
             if s.opening or s.preparing or s.active or s.editing:
                 self.send(error(msg["id"], "このセッションは処理中のため送信できません。"))
@@ -262,7 +267,7 @@ class Bridge:
                 return
         if s and method in EDIT and "id" in msg:
             if s.preparing or s.opening:
-                self.send(error(msg["id"], "Fusion の構成を設定中です。変更は適用されていません。"))
+                self.send(error(msg["id"], "モデルとモードを設定中です。変更は適用されていません。"))
                 return
             s.editing += 1
         self.forward(msg, sid)
@@ -277,6 +282,12 @@ class Bridge:
                 p = msg.get("params") or {}
                 update = p.get("update") or {}
                 s = self.sessions.get(p.get("sessionId"))
+                if s and update.get("sessionUpdate") == "current_mode_update":
+                    s.options = with_mode(s.options, update.get("currentModeId"))
+                    if s.opening:
+                        return  # The verified session response includes the final mode.
+                    if not s.preparing:
+                        self.notify_options(p["sessionId"], s)
                 if update.get("sessionUpdate") == "config_option_update":
                     if s:
                         s.options = update.get("configOptions") or []
@@ -294,20 +305,26 @@ class Bridge:
         mapping = self.forwarded.pop(i, None)
         if not mapping:
             return  # Late internal reply or an unsolicited response.
-        old, method, sid = mapping
+        old, method, sid, legacy_mode = mapping
         result_obj = msg.get("result")
         data = result_obj if isinstance(result_obj, dict) else {}
         s = self.sessions.get(sid)
         if method in OPEN and "error" not in msg:
             key = data.get("sessionId") or sid
             if not isinstance(key, str) or not key or (sid and key != sid):
-                self.send(error(old, "Auto Sidekick: セッション ID を確認できません。"))
+                self.send(error(old, "Quota Optimizer: セッション ID を確認できません。"))
                 return
             previous = self.sessions.get(key)
             if previous and (previous.opening or previous.preparing or previous.active or previous.editing):
-                self.send(error(old, "Auto Sidekick: この会話は処理中です。"))
+                self.send(error(old, "Quota Optimizer: この会話は処理中です。"))
                 return
-            new = self.sessions[key] = Session(data.get("configOptions") or [], opening=True)
+            opts = data.get("configOptions") or []
+            legacy = data.get("modes")
+            if isinstance(legacy, dict) and legacy.get("currentModeId") and mode(opts) and (
+                    legacy["currentModeId"] != mode(opts)):
+                self.send(error(old, "Quota Optimizer: セッションのモードが一致しません。"))
+                return
+            new = self.sessions[key] = Session(opts, opening=True)
             self.spawn(self.opened(dict(msg, id=old), key, new))
             return
         elif method == "session/options" and isinstance(result_obj, dict):
@@ -317,7 +334,11 @@ class Bridge:
             s.editing = max(0, s.editing - 1)
             if "configOptions" in data:
                 s.options = data["configOptions"] or []
-            elif "error" not in msg and method != "session/set_mode":
+            elif method == "session/set_mode" and "error" not in msg:
+                # Legacy clients can receive an empty acknowledgement and no update.
+                s.options = with_mode(s.options, legacy_mode)
+                self.notify_options(sid, s)
+            elif "error" not in msg:
                 s.options = []
             if isinstance(result_obj, dict) and ("configOptions" in data or "models" in data):
                 data = picker.project(data, s.options)
@@ -367,7 +388,7 @@ class Bridge:
         else:
             print("quota unavailable", report.get("status"), flush=True)
         hello = await self.call("initialize", protocolVersion=1, clientCapabilities={},
-                                clientInfo=dict(name="devin-local-auto-sidekick-check", version="1.0"))
+                                clientInfo=dict(name="devin-local-quota-optimizer-check", version="1.0"))
         print("initialize OK", flush=True)
         data = await self.call("session/new", cwd=cwd, mcpServers=[])
         sid = data.get("sessionId")
@@ -383,7 +404,8 @@ class Bridge:
                 menu = picker.visible(s.options)[-1]
                 if len(menu["options"]) != 1 or menu["currentValue"] != picker.LABELS[side][0]:
                     raise Unverified("モデル表示を確認できません。")
-                print(f"{name} OK  {menu['options'][0]['name']}  (one choice)", flush=True)
+                current_mode = mode(s.options) or "not advertised"
+                print(f"{name} OK  {menu['options'][0]['name']}  (one choice)  mode={current_mode}", flush=True)
         finally:
             caps = hello.get("agentCapabilities", {}).get("sessionCapabilities", {})
             if caps.get("close") is not None:

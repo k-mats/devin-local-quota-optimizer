@@ -161,7 +161,7 @@ class Packaging(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.home=Path(folder.name)
         subprocess.run([sys.executable,str(ROOT/"build.py"),str(self.home)],check=True,stdout=subprocess.DEVNULL)
-        self.source=self.home/"devin-local-auto-sidekick.pyz"
+        self.source=self.home/"devin-local-quota-optimizer.pyz"
         self.dev=self.home/"mock devin"
         shutil.copyfile(ROOT/"tests/fake_devin.py",self.dev)
         self.dev.chmod(0o700)
@@ -175,20 +175,22 @@ class Packaging(unittest.TestCase):
         notice = (ROOT / "LICENSE").read_bytes()
         self.assertTrue(notice.startswith(b"MIT License\n"))
         self.assertIn(b"Devin Local Auto Sidekick contributors", notice)
+        self.assertIn(b"Devin Local Quota Optimizer contributors", notice)
         self.assertEqual(desktop.entry(self.dest, str(self.dev))["license"], "MIT")
         with ZipFile(self.source) as app:
             self.assertEqual(app.read("LICENSE"), notice)
-        with ZipFile(self.home / "devin-local-auto-sidekick-source.zip") as sources:
-            self.assertEqual(sources.read("devin-local-auto-sidekick/LICENSE"), notice)
+        with ZipFile(self.home / "devin-local-quota-optimizer-source.zip") as sources:
+            self.assertEqual(sources.read("devin-local-quota-optimizer/LICENSE"), notice)
 
     def test_packaged_icon_is_self_contained(self):
         svg = (ROOT / "app/icon.svg").read_bytes()
-        with ZipFile(self.home / "devin-local-auto-sidekick-source.zip") as sources:
-            self.assertEqual(sources.read("devin-local-auto-sidekick/app/icon.svg"), svg)
+        with ZipFile(self.home / "devin-local-quota-optimizer-source.zip") as sources:
+            self.assertEqual(sources.read("devin-local-quota-optimizer/app/icon.svg"), svg)
         raw = subprocess.check_output(
             [sys.executable, "-I", str(self.source), "preview", "--devin", str(self.dev)],
             cwd=self.home, env=dict(os.environ, HOME=str(self.home)), timeout=10)
         agent = json.loads(raw)["agent"]
+        self.assertEqual(agent["version"], "1.3.0")
         self.assertEqual(agent, desktop.entry(self.dest, str(self.dev)))
         prefix, encoded = agent["icon"].split(",", 1)
         self.assertEqual(prefix, "data:image/svg+xml;base64")
@@ -212,12 +214,12 @@ class Packaging(unittest.TestCase):
         for next_channel in (False, True):
             registry, package = desktop.paths(self.home, next_channel)
             suffix = " Next" if next_channel else ""
-            self.assertEqual(package.parent.name, "Devin Local Auto Sidekick" + suffix)
+            self.assertEqual(package.parent.name, "Devin Local Quota Optimizer" + suffix)
             self.assertEqual(package.name, self.source.name)
             self.assertEqual(registry.parent.parent.name, ".windsurf-next" if next_channel else ".windsurf")
             agent = desktop.entry(package, str(self.dev))
-            self.assertEqual(agent["id"], "local-devin-auto-sidekick")
-            self.assertEqual(agent["name"], "Devin Local Auto Sidekick")
+            self.assertEqual(agent["id"], "local-devin-quota-optimizer")
+            self.assertEqual(agent["name"], "Devin Local Quota Optimizer")
             for command in agent["distribution"]["binary"].values():
                 self.assertIn(str(package), command["args"])
 
@@ -232,9 +234,19 @@ class Packaging(unittest.TestCase):
         self.install(True)
         self.assertEqual(json.loads(self.reg.read_text())["agents"], [legacy])
 
+    def test_upgrade_keeps_auto_sidekick_until_verified(self):
+        self.reg.parent.mkdir(parents=True)
+        prior = {"id": "local-devin-auto-sidekick", "name": "Devin Local Auto Sidekick"}
+        self.reg.write_text(json.dumps({"agents": [prior]}))
+        self.install()
+        self.assertEqual(json.loads(self.reg.read_text())["agents"],
+                         [prior, desktop.entry(self.dest, str(self.dev))])
+        self.install(remove=True)
+        self.assertEqual(json.loads(self.reg.read_text())["agents"], [prior])
+
     def test_no_clobber(self):
         self.reg.parent.mkdir(parents=True)
-        for text in ['{"agents":[{"id":"local-devin-auto-sidekick"}]}','not json','{"agents":[],"agents":[]}']:
+        for text in ['{"agents":[{"id":"local-devin-quota-optimizer"}]}','not json','{"agents":[],"agents":[]}']:
             self.reg.write_text(text)
             with self.assertRaises(ValueError):self.install()
             self.assertEqual(text,self.reg.read_text())
@@ -247,6 +259,10 @@ class Packaging(unittest.TestCase):
         calls=(self.home/"calls").read_text().splitlines()
         self.assertEqual(calls.count("session/new"),1)
         self.assertNotIn("session/prompt",calls)
+        self.assertEqual([v for v in calls if v.startswith("mode=")],
+                         ["mode=smart","mode=accept-edits","mode=smart"])
+        self.assertIn("mode=smart", r.stdout)
+        self.assertIn("mode=accept-edits", r.stdout)
         self.assertEqual([v for v in calls if v.startswith("model=")],["model="+A,"model="+B,"model="+A])
 
 

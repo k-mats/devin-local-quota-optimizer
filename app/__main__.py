@@ -1,4 +1,4 @@
-"""Devin Local Auto Sidekick switches the Fusion Sidekick based on remaining Devin quota."""
+"""Switch the Fusion Sidekick and Smart/Code mode based on remaining Devin quota."""
 import argparse
 import asyncio
 import json
@@ -64,7 +64,7 @@ def main():
         return 0 if remaining(report) else 2
     child = [sys.executable, "-I", "-B", str(source), "usage", "--devin", devin]
     if args.command == "check":
-        with tempfile.TemporaryDirectory(prefix="devin-local-auto-sidekick-") as temp:
+        with tempfile.TemporaryDirectory(prefix="devin-local-quota-optimizer-") as temp:
             return asyncio.run(run(devin, child, temp))
     return asyncio.run(run(devin, child, None))
 

@@ -1,10 +1,12 @@
-"""Fusion selection and verification. The CLI and ACP have different model catalogs."""
+"""Select and verify Fusion and the session mode from one quota reading."""
 import math
 import re
 
 SONNET = "claude-sonnet-5-6"
 SWE = "swe-2-1"
 THRESHOLD = 5
+SMART = "smart"
+CODE_IDS = ("accept-edits", "code")
 PAIR = re.compile(r"fusion-gpt-6-3-astra-(low|medium|high|xhigh|max)-sidekick-"
                   r"(claude-sonnet-5-6|swe-2-1)-medium")
 NORMAL = ("normal", "standard", "default", "off")
@@ -48,6 +50,32 @@ def choose(report):
 
 def model(opts):
     return option(opts, "model").get("currentValue")
+
+
+def mode(opts):
+    return option(opts, "mode").get("currentValue")
+
+
+def target_mode(opts, side):
+    """Never leave a read-only, bypass, sandbox or unknown mode on quota alone."""
+    current = mode(opts)
+    available = set(values(option(opts, "mode")))
+    if current in CODE_IDS and side == SONNET and SMART in available:
+        return SMART
+    if current == SMART and side == SWE:
+        for code in CODE_IDS:
+            if code in available:
+                return code
+        raise Unverified("Smart から Code に変更できません。")
+    return current
+
+
+def with_mode(opts, value):
+    """Merge a mode-only ACP notification without mutating the displayed options."""
+    control = option(opts, "mode")
+    if not control or not isinstance(value, str) or not value:
+        return opts
+    return [dict(o, currentValue=value) if o is control else o for o in opts]
 
 
 def matches(opts, side):
@@ -96,12 +124,23 @@ async def configure(session, side, setter):
 
     async def set_value(key, value):
         nonlocal changed
+        original_mode = mode(session.options)
         opt = option(session.options, key)
         if not opt.get("id") or (type(value) is not bool and value not in values(opt)):
             raise Unverified(f"{key} の指定値が利用できません。送信を中止しました。")
         new = await setter(opt["id"], value)
         if not isinstance(new, list) or not all(isinstance(o, dict) for o in new):
             raise Unverified("設定変更後の応答が不明です。送信を中止しました。")
+        # An agent can enter Plan or Ask while a configuration RPC is in flight.
+        # Do not replace a newer mode notification with a stale response.
+        expected = value if key == "mode" else original_mode
+        if mode(session.options) not in (original_mode, expected):
+            session.options = with_mode(new, mode(session.options))
+            raise Unverified("設定中にモードが変更されました。")
+        if original_mode and mode(new) != expected:
+            # An omitted mode must not silently disable checking on the next prompt.
+            session.options = new if mode(new) == original_mode else []
+            raise Unverified("設定後のモードを確認できません。")
         session.options = new
         changed = True
         if not matches(new, side):
@@ -121,5 +160,8 @@ async def configure(session, side, setter):
             await set_value("speed", normal)
     if option(session.options, "thought_level") and not xhigh(session.options):
         await set_value("thought_level", "xhigh")
+    desired = target_mode(session.options, side)
+    if desired != mode(session.options):
+        await set_value("mode", desired)
     verify(session.options, side)
     return changed
