@@ -37,6 +37,10 @@ If `check` fails, run `usage` separately to isolate quota parsing from ACP confi
 
 `app/desktop.py` handles installation and removal. `tests/test_desktop.py` launches the command written to a temporary registry and simulates 100% → 5% → 100% remaining in one conversation. It exercises Sonnet → SWE → Sonnet with both effort representations below and checks the model ID at the receiving end.
 
+## Agent icon
+
+The installer embeds [app/icon.svg](app/icon.svg) in the ACP registry's `icon` field as a data URI. Desktop uses it as a monochrome mask in **App Settings → Agents**. After **Reload ACP Connections**, check that both arrows are visible. On Home, Desktop 3.18.13 prioritizes its own logo for agents with “Devin” in the display name or `cognition.ai/` keys in the advertised capabilities. The proxy forwards those capabilities unchanged.
+
 ## Desktop model picker
 
 The bridge keeps the full CLI catalog in `Session.options`. Desktop groups native `fusion-*` IDs under a generic Fusion label. To show the active pair, `app/picker.py` gives Desktop one choice with a display ID of `auto-sonnet-56` or `auto-swe-21`. It removes the legacy `models` list and related controls such as effort and speed. Other controls, including mode, remain available.

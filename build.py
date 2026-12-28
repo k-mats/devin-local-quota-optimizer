@@ -21,6 +21,7 @@ def write(archive, name, path):
 
 with ZipFile(APP, "w") as z:
     write(z, "LICENSE", LICENSE)
+    write(z, "icon.svg", ROOT / "app/icon.svg")
     for src in sorted((ROOT / "app").glob("*.py")):
         write(z, src.name, src)
 print(APP)
@@ -28,6 +29,6 @@ if (ROOT / "README.md").is_file():
     with ZipFile(OUT / "devin-local-auto-sidekick-source.zip", "w") as z:
         write(z, "devin-local-auto-sidekick/LICENSE", LICENSE)
         for pat in ("README.md", "DEVELOPMENT.md", "docs/ja/README.md", "docs/ja/DEVELOPMENT.md",
-                    "build.py", "app/*.py", "tests/*.py"):
+                    "build.py", "app/*.py", "app/icon.svg", "tests/*.py"):
             for src in sorted(ROOT.glob(pat)):
                 write(z, "devin-local-auto-sidekick/" + str(src.relative_to(ROOT)), src)

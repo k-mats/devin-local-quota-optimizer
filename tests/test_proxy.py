@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import contextlib
 import io
 import json
@@ -179,6 +180,20 @@ class Packaging(unittest.TestCase):
             self.assertEqual(app.read("LICENSE"), notice)
         with ZipFile(self.home / "devin-local-auto-sidekick-source.zip") as sources:
             self.assertEqual(sources.read("devin-local-auto-sidekick/LICENSE"), notice)
+
+    def test_packaged_icon_is_self_contained(self):
+        svg = (ROOT / "app/icon.svg").read_bytes()
+        with ZipFile(self.home / "devin-local-auto-sidekick-source.zip") as sources:
+            self.assertEqual(sources.read("devin-local-auto-sidekick/app/icon.svg"), svg)
+        raw = subprocess.check_output(
+            [sys.executable, "-I", str(self.source), "preview", "--devin", str(self.dev)],
+            cwd=self.home, env=dict(os.environ, HOME=str(self.home)), timeout=10)
+        agent = json.loads(raw)["agent"]
+        self.assertEqual(agent, desktop.entry(self.dest, str(self.dev)))
+        prefix, encoded = agent["icon"].split(",", 1)
+        self.assertEqual(prefix, "data:image/svg+xml;base64")
+        self.assertEqual(base64.b64decode(encoded, validate=True), svg)
+        self.assertFalse(self.reg.exists())
 
     def test_register_and_remove(self):
         self.reg.parent.mkdir(parents=True)

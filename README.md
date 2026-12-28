@@ -20,6 +20,8 @@ For example, if you have 80% left for the day and 5% left for the week, the next
 
 ### What you see in Desktop
 
+In **Settings → App Settings → Agents**, look for the S made of two arrows. On the Home screen, Devin Desktop 3.18.13 shows the Devin logo for both local agents. Check the full name **Devin Local Auto Sidekick** below the prompt.
+
 Open **Local**, choose a trusted project folder and select **Devin Local Auto Sidekick**. Allow a few seconds for the initial quota check. The model menu opens with one choice, **Astra XHigh + Sonnet 5.6** or **Astra XHigh + SWE-2.1**. Both use GPT-6.3 Astra XHigh at standard speed with a Medium Sidekick. To choose models manually, start a conversation with **Devin Local**.
 
 The label reflects the last verified configuration. The proxy checks again just before sending, so a quota change while the conversation was idle can change the label at that point. There is no background polling or mid-turn switch. If Desktop asks for a preview before a session exists, it may show **Auto Sidekick (pending)**. The proxy blocks a prompt if it cannot verify the configuration.

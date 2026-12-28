@@ -39,6 +39,10 @@ git status --short
 
 登録と解除は `app/desktop.py` が担当します。`tests/test_desktop.py` は一時レジストリに登録したコマンドから実行ファイルを起動し、同じ会話で残量が100% → 5% → 100%と変わったときの動作を確認します。以下の2種類の推論強度の指定方法で、Sonnet → SWE → Sonnet と切り替わることを CLI 側が受け取ったモデル ID まで検証します。
 
+## エージェントのロゴ
+
+インストーラーは [app/icon.svg](../../app/icon.svg) をデータ URI として ACP 登録の `icon` に埋め込みます。**App Settings → Agents** では単色のマスクとして描画されます。**Reload ACP Connections** の実行後に矢印が2本とも見えることを確認してください。Desktop 3.18.13 のホームでは、表示名に「Devin」を含むか、対応機能に `cognition.ai/` で始まるキーを含む場合に Devin のロゴが優先されます。プロキシは対応機能をそのまま中継します。
+
 ## Desktop のモデル欄
 
 CLI が返した全候補は `Session.options` に保持します。Desktop では `fusion-*` の ID が「Fusion」とまとめて表示されるため、`app/picker.py` は表示用 ID（`auto-sonnet-56` または `auto-swe-21`）を使い、現在の構成1件だけを返します。旧式の `models` 一覧や推論強度、速度などの項目は取り除き、モードなどの設定は残します。

@@ -1,8 +1,10 @@
 """Opt-in per-user installation. Do not overwrite existing or unrecognized agents."""
+import base64
 import fcntl
 import json
 import os
 from pathlib import Path
+import pkgutil
 import sys
 import tempfile
 import time
@@ -10,7 +12,7 @@ import zipfile
 
 ID = "local-devin-auto-sidekick"
 NAME = "Devin Local Auto Sidekick"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 
 
 def paths(home, next_channel):
@@ -21,9 +23,12 @@ def paths(home, next_channel):
 
 
 def entry(package, devin):
+    # Read the same transparent mask from source and from the installed zipapp.
+    svg = pkgutil.get_data(__name__, "icon.svg")
+    icon = "data:image/svg+xml;base64," + base64.b64encode(svg).decode("ascii")
     py = "/usr/bin/python3" if Path("/usr/bin/python3").is_file() else sys.executable
     cmd = {"archive": "", "cmd": py, "args": ["-I", "-B", str(package), "proxy", "--devin", devin]}
-    return dict(id=ID, name=NAME, version=VERSION, authors=["Local"],
+    return dict(id=ID, name=NAME, version=VERSION, authors=["Local"], icon=icon,
                 description="Automatically switches the Fusion Sidekick in Devin Local based on your remaining Devin quota. The Lead stays fixed.",
                 license="MIT", distribution={"binary": {
                     "darwin-aarch64": cmd, "darwin-x86_64": cmd}})

@@ -52,6 +52,8 @@ python3 "$HOME/Library/Application Support/Devin Local Auto Sidekick/devin-local
 
 ### Desktop での表示
 
+**Settings → App Settings → Agents** では、2本の矢印で「S」を描いたロゴが目印です。Devin Desktop 3.18.13 のホームでは両方のエージェントに Devin のロゴが表示されるため、入力欄の下に **Devin Local Auto Sidekick** と表示されているか確認してください。
+
 **Local** で信頼できるプロジェクトフォルダを開き、**Devin Local Auto Sidekick** を選びます。初回の残量確認が終わると、モデル欄に **Astra XHigh + Sonnet 5.6** または **Astra XHigh + SWE-2.1** が表示されます。メニューは開けますが、選択肢は現在の構成1件だけです。手動で選ぶ場合は **Devin Local** で新しい会話を始めてください。
 
 Lead は GPT-6.3 Astra XHigh、速度は通常、Sidekick の推論強度は Medium です。表示は最後に確認した構成を示します。待機中は監視しないため、残量が変わると送信直前に表示が切り替わることがあります。セッション作成前の事前照会では **Auto Sidekick (pending)** と表示される場合があります。設定を確認できなければプロンプトを送信しません。
