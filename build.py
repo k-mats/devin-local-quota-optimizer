@@ -1,0 +1,27 @@
+"""Rebuild the self-contained Python archive and optionally the source zip."""
+import sys
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED, ZipInfo
+
+ROOT = Path(__file__).resolve().parent
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "dist"
+OUT.mkdir(parents=True, exist_ok=True)
+APP = OUT / "devin-auto-fusion.pyz"
+
+
+def write(archive, name, path):
+    info = ZipInfo(name, (2026, 12, 29, 0, 0, 0))
+    info.external_attr = 0o644 << 16
+    info.compress_type = ZIP_DEFLATED
+    archive.writestr(info, path.read_bytes())
+
+
+with ZipFile(APP, "w") as z:
+    for src in sorted((ROOT / "app").glob("*.py")):
+        write(z, src.name, src)
+print(APP)
+if (ROOT / "README.md").is_file():
+    with ZipFile(OUT / "devin-auto-fusion-source.zip", "w") as z:
+        for pat in ("README.md", "build.py", "app/*.py", "tests/*.py"):
+            for src in sorted(ROOT.glob(pat)):
+                write(z, "devin-auto-fusion/" + str(src.relative_to(ROOT)), src)
