@@ -10,7 +10,7 @@ import zipfile
 
 ID = "local-devin-auto-fusion"
 NAME = "Devin Auto Fusion"
-VERSION = "1.0.1"
+VERSION = "1.1.1"
 
 
 def paths(home, next_channel):

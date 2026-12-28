@@ -61,8 +61,18 @@ def target(opts, side):
                   and PAIR.fullmatch(m) and PAIR.fullmatch(m)[2] == side]
     if not candidates:
         raise Unverified(f"GPT-6.3 Astra + {side} Medium が選べません。送信を中止しました。")
-    # Prefer the representative ID from devin 3000.18.13. Set effort separately.
-    return min(candidates, key=lambda m: ("-high-sidekick-" not in m, "-xhigh-sidekick-" not in m))
+    # Desktop lists an ID per effort. The CLI may expose just a representative
+    # high ID and add a separate thought_level selector after model selection.
+    return min(candidates, key=lambda m: ("-xhigh-sidekick-" not in m, "-high-sidekick-" not in m))
+
+
+def xhigh(opts):
+    level = option(opts, "thought_level")
+    if level:
+        return level.get("currentValue") == "xhigh"
+    uid = model(opts)
+    match = PAIR.fullmatch(uid) if isinstance(uid, str) else None
+    return bool(match and match[1] == "xhigh" and uid in values(option(opts, "model")))
 
 
 def standard(opts):
@@ -76,7 +86,7 @@ def standard(opts):
 def verify(opts, side):
     if not matches(opts, side) or not standard(opts):
         raise Unverified("Fusion のペアまたは通常速度を確認できないため送信を中止しました。")
-    if option(opts, "thought_level").get("currentValue") != "xhigh":
+    if not xhigh(opts):
         raise Unverified("Lead の XHigh を確認できないため送信を中止しました。")
 
 
@@ -97,7 +107,8 @@ async def configure(session, side, setter):
         if not matches(new, side):
             raise Unverified("指定した Fusion ペアと応答が一致しません。送信を中止しました。")
 
-    if not matches(session.options, side):
+    if not matches(session.options, side) or (
+            not option(session.options, "thought_level") and not xhigh(session.options)):
         await set_value("model", target(session.options, side))
     if not standard(session.options):
         speed = option(session.options, "speed")
@@ -108,7 +119,7 @@ async def configure(session, side, setter):
             if normal is None:
                 raise Unverified("通常速度を選択できません。送信を中止しました。")
             await set_value("speed", normal)
-    if option(session.options, "thought_level").get("currentValue") != "xhigh":
+    if option(session.options, "thought_level") and not xhigh(session.options):
         await set_value("thought_level", "xhigh")
     verify(session.options, side)
     return changed

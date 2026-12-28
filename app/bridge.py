@@ -4,6 +4,7 @@ import json
 import sys
 from dataclasses import dataclass, field
 
+import picker
 from policy import Unverified, choose, configure, remaining, verify, SWE, SONNET
 
 LIMIT = 64 * 1024 * 1024
@@ -37,6 +38,8 @@ def emit(obj):
 @dataclass
 class Session:
     options: list
+    opening: bool = False
+    displayed: object = None
     preparing: object = None
     active: bool = False
     editing: int = 0
@@ -128,8 +131,47 @@ class Bridge:
             msg = dict(msg, id=i)
         self.write(msg)
 
+    def spawn(self, coro):
+        task = asyncio.create_task(coro)
+        self.jobs.add(task)
+        task.add_done_callback(self.jobs.discard)
+        return task
+
+    async def decision(self):
+        try:
+            report = await self.get_usage()
+        except (OSError, ValueError):
+            report = {"status": "UNAVAILABLE"}
+        if remaining(report) is None:
+            info("Quota unavailable. Using SWE-2.1.")
+        return choose(report)
+
+    async def opened(self, msg, sid, s):
+        # The pump must remain free to process the configuration replies.
+        try:
+            side = await self.decision()
+            if self.sessions.get(sid) is not s:
+                raise Unverified("セッションが変更されました。")
+            await self.select(sid, s, side)
+            if self.sessions.get(sid) is not s:
+                raise Unverified("セッションが変更されました。")
+            verify(s.options, side)
+            data = picker.project(msg["result"], s.options)
+            s.displayed = data["configOptions"]
+            s.opening = False
+            self.send(dict(msg, result=data))
+        except Exception as exc:
+            if self.sessions.get(sid) is s:
+                del self.sessions[sid]
+            why = str(exc) if isinstance(exc, Unverified) else "初期設定を確認できません。"
+            self.send(error(msg["id"], "Devin Auto Fusion: " + why))
+
     def notify_options(self, sid, s):
-        update = dict(sessionUpdate="config_option_update", configOptions=s.options)
+        visible = picker.visible(s.options)
+        if s.opening or visible == s.displayed:
+            return
+        s.displayed = visible
+        update = dict(sessionUpdate="config_option_update", configOptions=visible)
         self.send(dict(jsonrpc="2.0", method="session/update", params=dict(sessionId=sid, update=update)))
 
     async def prepare(self, msg, sid, s):
@@ -138,22 +180,15 @@ class Bridge:
         epoch = s.sequence
         try:
             async with s.lock:
-                try:
-                    report = await self.get_usage()
-                except (OSError, ValueError):
-                    report = {"status": "UNAVAILABLE"}
-                side = choose(report)
-                if remaining(report) is None:
-                    info("Quota unavailable. Using SWE-2.1 for this turn.")
+                side = await self.decision()
                 if s.sequence != epoch or self.sessions.get(sid) is not s:
                     return
                 asyncio.current_task().setting = True
-                changed = await self.select(sid, s, side)
+                await self.select(sid, s, side)
                 if s.sequence != epoch or self.sessions.get(sid) is not s:
                     return
                 verify(s.options, side)
-                if changed:
-                    self.notify_options(sid, s)
+                self.notify_options(sid, s)
                 s.active = True
                 self.forward(msg, sid)
         except asyncio.CancelledError:
@@ -166,6 +201,10 @@ class Bridge:
         finally:
             if s.sequence == epoch:
                 s.preparing = None
+            # A cancelled switch can still finish in the CLI. Reconcile the UI
+            # after its last reply, never exposing intermediate effort settings.
+            if self.sessions.get(sid) is s and s.displayed is not None and not s.preparing:
+                self.notify_options(sid, s)
 
     def cancel_pending(self, s):
         if s.preparing is None:
@@ -186,21 +225,35 @@ class Bridge:
         if not method:
             self.write(msg)
             return
-        sid = (msg.get("params") or {}).get("sessionId")
+        params = msg.get("params") or {}
+        sid = params.get("sessionId")
         s = self.sessions.get(sid)
+        if method in OPEN:
+            msg = dict(msg, params=picker.setup(params))
+        if method == "session/set_model" or (
+                method == "session/set_config_option" and
+                picker.owned(params.get("configId"), s.options if s else [])):
+            # Desktop may echo a selection cached before the latest quota check.
+            # Acknowledge the actual selection without forwarding an alias.
+            if "id" in msg:
+                if not s or s.opening:
+                    self.send(error(msg["id"], "Auto Fusion の設定を確認中です。"))
+                elif method == "session/set_model":
+                    self.send(error(msg["id"], "Auto Fusion がモデルを管理しています。", -32602))
+                else:
+                    self.send(result(msg["id"], configOptions=s.displayed or picker.visible(s.options)))
+            return
         if method == PROMPT:
             if "id" not in msg:
                 return
             if not s:
                 self.send(error(msg["id"], "先に Devin Auto Fusion でセッションを開いてください。"))
                 return
-            if s.preparing or s.active or s.editing:
+            if s.opening or s.preparing or s.active or s.editing:
                 self.send(error(msg["id"], "このセッションは処理中のため送信できません。"))
                 return
-            job = asyncio.create_task(self.prepare(msg, sid, s))
+            job = self.spawn(self.prepare(msg, sid, s))
             s.preparing = (job, msg["id"])
-            self.jobs.add(job)
-            job.add_done_callback(self.jobs.discard)
             return
         if s and (method == "session/cancel" or method in CLOSE):
             if self.cancel_pending(s) and method == "session/cancel":
@@ -208,7 +261,7 @@ class Bridge:
                     self.send(result(msg["id"]))
                 return
         if s and method in EDIT and "id" in msg:
-            if s.preparing:
+            if s.preparing or s.opening:
                 self.send(error(msg["id"], "Fusion の構成を設定中です。変更は適用されていません。"))
                 return
             s.editing += 1
@@ -224,8 +277,12 @@ class Bridge:
                 p = msg.get("params") or {}
                 update = p.get("update") or {}
                 s = self.sessions.get(p.get("sessionId"))
-                if s and update.get("sessionUpdate") == "config_option_update":
-                    s.options = update.get("configOptions") or []
+                if update.get("sessionUpdate") == "config_option_update":
+                    if s:
+                        s.options = update.get("configOptions") or []
+                        if not s.opening and not s.preparing:
+                            self.notify_options(p.get("sessionId"), s)
+                    return
             self.send(msg)
             return
         i = msg.get("id")
@@ -243,14 +300,29 @@ class Bridge:
         s = self.sessions.get(sid)
         if method in OPEN and "error" not in msg:
             key = data.get("sessionId") or sid
-            if isinstance(key, str) and key:
-                self.sessions[key] = Session(data.get("configOptions") or [])
+            if not isinstance(key, str) or not key or (sid and key != sid):
+                self.send(error(old, "Auto Fusion: セッション ID を確認できません。"))
+                return
+            previous = self.sessions.get(key)
+            if previous and (previous.opening or previous.preparing or previous.active or previous.editing):
+                self.send(error(old, "Auto Fusion: この会話は処理中です。"))
+                return
+            new = self.sessions[key] = Session(data.get("configOptions") or [], opening=True)
+            self.spawn(self.opened(dict(msg, id=old), key, new))
+            return
+        elif method == "session/options" and isinstance(result_obj, dict):
+            # Preflight has no session ID, so no configuration is verified yet.
+            msg = dict(msg, result=picker.project(data, data.get("configOptions") or [], pending=True))
         elif s and method in EDIT:
             s.editing = max(0, s.editing - 1)
             if "configOptions" in data:
                 s.options = data["configOptions"] or []
             elif "error" not in msg and method != "session/set_mode":
                 s.options = []
+            if isinstance(result_obj, dict) and ("configOptions" in data or "models" in data):
+                data = picker.project(data, s.options)
+                s.displayed = data["configOptions"]
+                msg = dict(msg, result=data)
         elif s and method == PROMPT:
             s.active = False
         elif s and method in CLOSE and "error" not in msg:
@@ -308,7 +380,10 @@ class Bridge:
                                ("restore", current)):
                 await self.select(sid, s, side)
                 verify(s.options, side)
-                print(f"{name} OK  GPT-6.3 Astra XHigh + {side} Medium", flush=True)
+                menu = picker.visible(s.options)[-1]
+                if len(menu["options"]) != 1 or menu["currentValue"] != picker.LABELS[side][0]:
+                    raise Unverified("モデル表示を確認できません。")
+                print(f"{name} OK  {menu['options'][0]['name']}  (one choice)", flush=True)
         finally:
             caps = hello.get("agentCapabilities", {}).get("sessionCapabilities", {})
             if caps.get("close") is not None:

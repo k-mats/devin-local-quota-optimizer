@@ -34,7 +34,7 @@ Devin Desktop Next では `preview`、`install`、`uninstall` にそれぞれ `-
 
 ## 選択ルール
 
-各 `session/prompt` の直前に別のローカル CLI を擬似端末で起動し、`/usage` だけを入力します。毎回の起動で数秒の待ち時間が発生します。残量チェックの上限は20秒です。Devin CLI 自体がセッション履歴やログを残す可能性があります。プロキシは生の端末画面、会話本文、認証情報を保存しません。
+セッションの開始時・再開時と各プロンプトの送信直前に、別のローカル CLI を擬似端末で起動し、`/usage` だけを入力します。毎回の起動で数秒の待ち時間が発生します。残量チェックの上限は20秒です。Devin CLI 自体がセッション履歴やログを残す可能性があります。プロキシは生の端末画面、会話本文、認証情報を保存しません。
 
 | 入力 | 選択する Sidekick |
 | --- | --- |
@@ -48,7 +48,11 @@ Devin Desktop Next では `preview`、`install`、`uninstall` にそれぞれ `-
 python3 "$HOME/Library/Application Support/Devin Auto Fusion/devin-auto-fusion.pyz" usage
 ```
 
-Lead は常に GPT-6.3 Astra XHigh で、通常速度を使います。Devin CLI 3000.18.13 の ACP が提示するペアのIDは `fusion-gpt-6-3-astra-high-sidekick-claude-sonnet-5-6-medium` と `fusion-gpt-6-3-astra-high-sidekick-swe-2-1-medium` でした。ペア設定後に `thought_level` が XHigh でなければ再設定し、設定応答を照合します。適合するモデルや検証済みの設定応答がない場合、プロンプト送信を中止します。初回送信の前は Desktop に初期モデルが表示される場合があります。手動のモデル選択も次の送信時にこのルールが適用されます。
+### Desktop での表示
+
+**Local** で信頼できるプロジェクトフォルダを開き、**Devin Auto Fusion** を選びます。初回の残量確認が終わると、モデル欄に **Astra XHigh + Sonnet 5.6** または **Astra XHigh + SWE-2.1** が表示されます。メニューは開けますが、選択肢は現在の構成1件だけです。手動で選ぶ場合は **Devin Local** で新しい会話を始めてください。
+
+Lead は GPT-6.3 Astra XHigh、速度は通常、Sidekick の推論強度は Medium です。表示は最後に確認した構成を示します。待機中は監視しないため、残量が変わると送信直前に表示が切り替わることがあります。セッション作成前の事前照会では **Auto Fusion (pending)** と表示される場合があります。設定を確認できなければプロンプトを送信しません。
 
 応答ストリーム、承認要求と回答、ツール通知、キャンセルは中継します。送信前のキャンセルでは実行を止め、送信したプロンプトは自動再送しません。同じ会話での処理中の二重送信はエラーにし、別の会話は独立して処理します。
 
@@ -57,7 +61,8 @@ Lead は常に GPT-6.3 Astra XHigh で、通常速度を使います。Devin CLI
 - GPT 分に ChatGPT を使うには、Devin で ChatGPT を連携し、`Use your ChatGPT plan` を有効にしてください。通常の Devin CLI の `/billing` で確認できます。プロキシはこの設定を変更しません。
 - ChatGPT 側の残量や請求先は監視しません。ChatGPT を利用できない場合に Devin の利用枠や有料クレジットへ切り替わる場合があります。長い処理で利用枠を超えることもあるため、5% は課金上限を保証しません。
 - `/usage` の出力形式は CLI 更新で変わることがあります。`usage` の結果が `PASS` でなければ、通常の CLI でログイン状態と `/usage` を確認してください。起動時の確認には自動で同意しません。
-- `check` の合格は残量とモデル設定の確認です。実際の推論、請求先、Desktop の表示は確認していません。最初はテスト用の作業フォルダで小さな依頼を1件送り、表示された構成、応答、Devin の利用状況を確認してください。実行すると利用枠を消費する場合があります。
+- `check` は一時的な CLI セッションで残量、設定、表示用の候補1件を確認します。Desktop では[モデル ID と推論強度の扱い](DEVELOPMENT.md#fusion-のモデル-id)が異なる場合があるため、合格後も実際のメニューを確認してください。実際の推論や請求先を確認するには、テスト用フォルダで小さな依頼を1件送り、表示された構成、応答、Devin の利用状況を確認します。利用枠を消費する場合があります。
+- モデル欄が空の場合は、信頼できるフォルダと **Devin Auto Fusion** を選び、残量確認が終わるまで待ちます。更新後は **Reload ACP Connections** を実行し、以前の候補が残る場合は新規の Local セッションでエージェントを選び直してください。
 - 標準の Devin Local はそのまま併用できます。ワークスペースが Restricted Mode の場合はエージェントを利用できません。
 
 ## 登録解除
@@ -66,7 +71,9 @@ Lead は常に GPT-6.3 Astra XHigh で、通常速度を使います。Devin CLI
 python3 devin-auto-fusion.pyz uninstall
 ```
 
-自分が登録した項目と同じ内容の実行ファイルだけを削除します。レジストリのバックアップやロックファイルは残します。解除後はもう一度 `Reload ACP Connections` を実行してください。別バージョンへの入れ替えは旧版で登録解除してから新版を登録します。
+自分が登録した項目と同じ内容の実行ファイルだけを削除します。レジストリのバックアップやロックファイルは残します。解除後はもう一度 `Reload ACP Connections` を実行してください。
+
+更新するときは旧版の実行ファイルを別に保存し、先に新版の `check` を実行します。合格したら旧版で `uninstall`、新版で `install` を実行し、Desktop で **Reload ACP Connections** を実行します。インストールに失敗した場合は保存した旧版を再登録できます。
 
 ## 開発とフィードバック
 
@@ -82,6 +89,7 @@ python3 dist/devin-auto-fusion.pyz install
 ```
 
 - `app/bridge.py` が ACP の中継、設定応答の確認、キャンセル、実機チェックを担当します。
+- `app/picker.py` が Desktop のモデル欄に確認済みの構成だけを出し、表示用 ID が CLI に渡らないようにします。
 - `app/policy.py` がペア候補、残量しきい値、速度、推論強度を扱います。
 - `app/quota.py` が別の擬似端末で残量を読み取ります。
 - `app/desktop.py` がレジストリと実行ファイルを管理します。

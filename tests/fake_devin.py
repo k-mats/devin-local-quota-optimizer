@@ -43,6 +43,11 @@ def send(**msg):
 def acp():
     models = {}
     reverse = {}
+    embedded = (root / "embedded-effort").exists()
+    ids = [sonnet, swe]
+    if embedded:
+        ids = [pair.replace("-high-", "-" + level + "-") for pair in ids
+               for level in ("low", "medium", "high", "xhigh", "max")]
     for row in sys.stdin:
         msg = json.loads(row)
         method = msg.get("method")
@@ -59,7 +64,7 @@ def acp():
             continue
         if method == "session/new":
             sid = "s" + str(len(models)+1)
-            models[sid] = {"model":"other", "thought_level":"high"}
+            models[sid] = {"model":"swe-2-high", "thought_level":"high"}
         else:
             sid = p["sessionId"]
         state = models[sid]
@@ -70,17 +75,28 @@ def acp():
             k, v = p["configId"], p["value"]
             event(k + "=" + v)
             if k == "model":
-                assert v in (sonnet, swe)
+                assert v in ids
                 state["thought_level"] = "high"
+            else:
+                assert not embedded and k == "thought_level"
             state[k] = v
         if method in ("session/new","session/set_config_option"):
+            fields = [("model", ids)]
+            if not embedded:
+                fields.append(("thought_level", ["high", "xhigh"]))
             opts = [dict(id=k, type="select", category=k, currentValue=state[k],
                          options=[dict(value=x, name=x) for x in options])
-                    for k,options in (("model",[sonnet,swe]),("thought_level",["high","xhigh"]))]
+                    for k,options in fields]
+            if embedded:
+                update = dict(sessionUpdate="config_option_update", configOptions=opts)
+                send(method="session/update", params=dict(sessionId=sid, update=update))
             send(id=key, result=dict(sessionId=sid, configOptions=opts))
         elif method == "session/prompt":
-            assert state["thought_level"] == "xhigh"
-            assert state["model"] in (sonnet,swe)
+            assert state["model"] in ids
+            if embedded:
+                assert "-xhigh-sidekick-" in state["model"]
+            else:
+                assert state["thought_level"] == "xhigh"
             assert msg["_meta"]["fixture"] and p["prompt"][0]["text"] == "PRIVATE_PROMPT"
             update = {"sessionUpdate":"agent_message_chunk","content":{"type":"text","text": state["model"]}}
             send(method="session/update",params=dict(sessionId=sid,update=update))

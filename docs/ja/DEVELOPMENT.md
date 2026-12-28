@@ -26,29 +26,46 @@ git status --short
 | コマンド | 確認できること |
 | --- | --- |
 | `python3 dist/devin-auto-fusion.pyz usage` | 日次・週次の残量と、その残量で選ばれる Sidekick を JSON で表示します。 |
-| `python3 dist/devin-auto-fusion.pyz check` | 残量を読み、1つの一時 ACP セッションで Sidekick を切り替えて元に戻し、各段階で Lead が XHigh であることを確認します。 |
+| `python3 dist/devin-auto-fusion.pyz check` | 残量を読み、1つの一時 ACP セッションで Sidekick を切り替えて元に戻し、各段階で Lead が XHigh で、表示候補が選んだ構成1件だけであることを確認します。 |
 
 `check` が失敗した場合は `usage` を単独で実行すると、残量の読み取りと ACP の設定変更を切り分けられます。Desktop の設定やトラブル対応は [README](README.md) を参照してください。
 
-## プロンプトの処理
+## セッションの初期化とプロンプトの処理
 
-1. `app/bridge.py` が ACP の `session/prompt` を受け取ります。同じ会話での二重送信は拒否し、別の会話は独立して処理します。
+1. `app/bridge.py` がセッション開始・再開時（`session/new`、`session/load`、`session/resume`）と各 `session/prompt` の転送直前に残量を確認します。確認中も ACP の応答を受け取れるように、処理を非同期タスクに分けています。同じ会話での二重送信は拒否し、別の会話は独立して処理します。
 2. `app/quota.py` が別の擬似端末で `/usage` を実行し、日次と週次の残量を読み取ります。待ち時間の上限は20秒です。
 3. `app/policy.py` が Sidekick を選び、ACP が返した設定を検証します。残量が不明なら SWE-2.1 を選択し、設定を確認できなければ送信を中止します。
-4. プロンプトを一度だけ転送し、応答、ツールの通知、承認要求と回答、キャンセルを中継します。送信前にキャンセルされた入力は送らず、送信済みの入力は自動で再送しません。
+4. 初期化時は確認済みの設定を Desktop に返します。プロンプトの送信時は必要に応じて表示を更新し、入力を一度だけ転送します。応答、ツールの通知、承認要求と回答、キャンセルを中継します。送信前にキャンセルされた入力は送らず、送信済みの入力は自動で再送しません。
 
-登録と解除は `app/desktop.py` が担当します。`tests/test_desktop.py` は一時レジストリに登録したコマンドから実行ファイルを起動し、同じ会話で残量が100% → 5% → 100%と変わったときの動作を確認します。
+登録と解除は `app/desktop.py` が担当します。`tests/test_desktop.py` は一時レジストリに登録したコマンドから実行ファイルを起動し、同じ会話で残量が100% → 5% → 100%と変わったときの動作を確認します。以下の2種類の推論強度の指定方法で、Sonnet → SWE → Sonnet と切り替わることを CLI 側が受け取ったモデル ID まで検証します。
+
+## Desktop のモデル欄
+
+CLI が返した全候補は `Session.options` に保持します。Desktop では `fusion-*` の ID が「Fusion」とまとめて表示されるため、`app/picker.py` は表示用 ID（`auto-sonnet-56` または `auto-swe-21`）を使い、現在の構成1件だけを返します。旧式の `models` 一覧や推論強度、速度などの項目は取り除き、モードなどの設定は残します。
+
+起動時に Desktop が再送する古いモデル設定を除外し、管理対象の項目への変更要求はプロキシ内で処理します。表示内容が変わると `config_option_update` で通知します。セッション作成前の `session/options` には確認待ちの表示を返します。待機中に残量の監視は行いません。
+
+`tests/test_picker.py` は初期化、会話の再開、古い選択の再送、設定通知、キャンセルを検証します。実機では信頼できるフォルダを Local で開き、**Devin Auto Fusion** を選びます。モデル欄とメニュー内の候補1件がどちらも残量に合った構成を示すか、プロンプトを送らずに確認できます。
 
 ## Fusion のモデル ID
 
-Devin CLI `3000.18.13` で確認したペアの ID は[日本語の README](README.md#選択ルール) に記載しています。ID に含まれる `high` はペア選択時の値です。選択後に Lead の `thought_level` を必要に応じて `xhigh` に設定します。速度を選べる場合は通常速度に戻し、設定応答を検証します。
+Devin CLI `3000.18.13` では、単体の `check` と Devin Desktop `3.18.13` で異なるモデル一覧が返りました。現在のセッションが提示した候補を使います。
+
+| セッション | Sidekick | ACP のモデル ID |
+| --- | --- | --- |
+| Desktop | Sonnet 5.6 Medium | `fusion-gpt-6-3-astra-xhigh-sidekick-claude-sonnet-5-6-medium` |
+| Desktop | SWE-2.1 Medium | `fusion-gpt-6-3-astra-xhigh-sidekick-swe-2-1-medium` |
+| CLI の check | Sonnet 5.6 Medium | `fusion-gpt-6-3-astra-high-sidekick-claude-sonnet-5-6-medium` |
+| CLI の check | SWE-2.1 Medium | `fusion-gpt-6-3-astra-high-sidekick-swe-2-1-medium` |
+
+XHigh を指定した ID が候補にあれば優先します。独立した `thought_level` がある場合はその設定が優先されるため、必要に応じて `xhigh` に設定して応答を確認します。この項目がない場合は、選択結果の ID が XHigh を示し、かつ応答の候補一覧に含まれることを確認します。High の ID だけでは検証に合格しません。速度を選べる場合は通常速度に戻します。[ACP の設定変更の仕様](https://agentclientprotocol.com/protocol/session-config-options)も参照してください。
 
 ## 配布とリリース
 
 - 配布用のコードは `app/` で修正します。ビルドした `dist/`、資格情報、個別の設定とログはコミット対象から外します。
 - 使い方や開発手順を変更するときは、英語版と日本語版を一緒に更新してください。
 - `dist/devin-auto-fusion.pyz` にはアプリ本体と MIT ライセンスが入ります。`dist/devin-auto-fusion-source.zip` にはソース、テスト、ビルドスクリプト、ライセンスと両言語のドキュメントが入ります。
-- リリース時は `app/desktop.py` の `VERSION` とタグの番号を合わせます。たとえば `1.0.1` のタグは `v1.0.1` です。タグは GitLab にプッシュします。
+- リリース時は `app/desktop.py` の `VERSION` とタグの番号を合わせます。たとえば `1.1.1` のタグは `v1.1.1` です。タグは GitLab にプッシュします。
 
 ## 履歴の持ち運び
 
