@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from zipfile import ZipFile
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,6 +169,16 @@ class Packaging(unittest.TestCase):
     def install(self,remove=False):
         with contextlib.redirect_stdout(io.StringIO()):
             desktop.apply(self.home,self.source,str(self.dev),remove=remove)
+
+    def test_distribution_license(self):
+        notice = (ROOT / "LICENSE").read_bytes()
+        self.assertTrue(notice.startswith(b"MIT License\n"))
+        self.assertIn(b"Devin Auto Fusion contributors", notice)
+        self.assertEqual(desktop.entry(self.dest, str(self.dev))["license"], "MIT")
+        with ZipFile(self.source) as app:
+            self.assertEqual(app.read("LICENSE"), notice)
+        with ZipFile(self.home / "devin-auto-fusion-source.zip") as sources:
+            self.assertEqual(sources.read("devin-auto-fusion/LICENSE"), notice)
 
     def test_register_and_remove(self):
         self.reg.parent.mkdir(parents=True)

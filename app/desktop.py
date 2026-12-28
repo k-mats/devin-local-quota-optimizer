@@ -10,7 +10,7 @@ import zipfile
 
 ID = "local-devin-auto-fusion"
 NAME = "Devin Auto Fusion"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 
 def paths(home, next_channel):
@@ -25,7 +25,7 @@ def entry(package, devin):
     cmd = {"archive": "", "cmd": py, "args": ["-I", "-B", str(package), "proxy", "--devin", devin]}
     return dict(id=ID, name=NAME, version=VERSION, authors=["Local"],
                 description="Devin CLI with quota-aware Fusion sidekick selection.",
-                license="proprietary", distribution={"binary": {
+                license="MIT", distribution={"binary": {
                     "darwin-aarch64": cmd, "darwin-x86_64": cmd}})
 
 

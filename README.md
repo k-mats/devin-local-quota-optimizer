@@ -72,6 +72,12 @@ python3 dist/devin-auto-fusion.pyz install
 - `app/desktop.py` がレジストリと実行ファイルを管理します。
 - `tests/test_desktop.py` はレジストリに記録されたコマンドから実行ファイルを起動し、同じ会話で残量100%、5%、100%を模擬します。
 
+## ライセンス
+
+Devin Auto Fusion のコードとドキュメントには [MIT ライセンス](LICENSE) を適用します。コピーや実質的な部分を再配布する際は、著作権表示とライセンス文を含めてください。実行ファイルにも `LICENSE` を同梱しています。
+
+Devin Desktop、Devin CLI および各社のサービスには、それぞれの利用条件が適用されます。
+
 ## 参照先
 
 [Devin Desktop の ACP 設定](https://docs.devin.ai/desktop/acp) · [CLI 変更履歴](https://docs.devin.ai/cli/changelog/stable) · [ChatGPT 連携と請求](https://docs.devin.ai/admin/billing/chatgpt) · [ACP 設定変更の仕様](https://agentclientprotocol.com/protocol/session-config-options)
