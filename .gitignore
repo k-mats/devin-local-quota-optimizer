@@ -1,0 +1,30 @@
+# Local builds, archives and backups
+/dist/
+/build/
+*.pyz
+*.bundle
+*.zip
+*.bak
+
+# Local tooling
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.DS_Store
+
+# Machine-specific settings / credentials
+.env
+.env.*
+!.env.example
+*.log
+*.key
+*.pem
+registry.json
+.devin/
+.windsurf/
+.windsurf-next/
+.codexbar/
